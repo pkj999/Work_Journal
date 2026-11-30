@@ -9,13 +9,13 @@ const E = (id, date, projectId) => ({ id, date, title: id, category: '개발', i
 
 const scenario = () => {
   const d = seed();
-  d['data/project-groups.json'] = [{ id: 'g1', name: '도면', createdAt: 1 }, { id: 'g2', name: 'ECR', createdAt: 2 }];
+  d['data/project-groups.json'] = [{ id: 'g1', name: '도면', createdAt: 1 }, { id: 'g2', name: 'ECR', createdAt: 2 }, { id: 'g3', name: '설계', createdAt: 3 }]; // '설계'는 이름순으로 '분류 없음'보다 뒤 → 분류 없음이 맨 뒤인지 확인용
   d['data/projects.json'] = [
     P('r1', '진행 중 프로젝트', '진행중', { groupId: 'g1' }),
     P('h1', '보류 프로젝트', '보류'),
     P('a1', '표준화 도면', '완료', { groupId: 'g1', completedAt: `${LY}-09-14`, purpose: '상부전극 도면 통일', result: '표준 도면 7종 배포', dataPath: '\\\\서버\\설계\\2-표준화 도면' }),
     P('a2', 'ECR 냉각 구조', '완료', { groupId: 'g2', completedAt: `${Y}-01-10` }),
-    P('a3', '3D 모델 재작성', '완료', { groupId: 'g1', completedAt: `${Y}-01-20` }),
+    P('a3', '3D 모델 재작성', '완료', { groupId: 'g3', completedAt: `${Y}-01-20` }),
     P('a4', '분류 없는 완료', '완료', { completedAt: `${Y}-01-05` }),
     P('a5', '옛 완료(날짜 없음)', '완료'),
     P('d1', '치구 1차안', '폐기', { completedAt: `${LY}-03-20`, result: '고객 사양 변경' }),
@@ -54,7 +54,7 @@ const proj = (fake, id) => fake.get('data/projects.json').find(x => x.id === id)
     await open(page);
     await folder(page, `${Y}년`).click();
     const heads = await page.getByTestId('archive-panel').locator('button[aria-expanded]').allInnerTexts();
-    assert.deepStrictEqual(heads.map(h => h.replace(/\s+/g, ' ').trim()), ['ECR · 1', '도면 · 1', '분류 없음 · 1']);
+    assert.deepStrictEqual(heads.map(h => h.replace(/\s+/g, ' ').trim()), ['ECR · 1', '설계 · 1', '분류 없음 · 1']);
     assert.ok((await panelText(page)).startsWith(`${Y}년에 완료한 프로젝트`));
     await folder(page, `${Y}년`).click();
     assert.strictEqual(await page.getByTestId('archive-panel').count(), 0);
@@ -175,7 +175,7 @@ const proj = (fake, id) => fake.get('data/projects.json').find(x => x.id === id)
     await page.getByLabel(/^분류/).selectOption('__new__');
     await page.getByLabel('새 분류 이름').fill('ecr');
     await page.getByRole('button', { name: '만들기' }).last().click(); await settle(page);
-    assert.strictEqual(fake.get('data/project-groups.json').length, 3, '같은 이름은 새로 만들지 않음');
+    assert.strictEqual(fake.get('data/project-groups.json').length, 4, '같은 이름은 새로 만들지 않음');
     assert.strictEqual(proj(fake, 'h1').groupId, 'g2');
   }, { seed: scenario });
 
@@ -187,7 +187,7 @@ const proj = (fake, id) => fake.get('data/projects.json').find(x => x.id === id)
     await page.getByLabel('새 분류 이름').fill('실패할 분류');
     await page.getByRole('button', { name: '만들기' }).last().click(); await settle(page);
     assert.ok(await page.locator('text=분류 저장 실패').count() >= 1);
-    assert.strictEqual(fake.get('data/project-groups.json').length, 2);
+    assert.strictEqual(fake.get('data/project-groups.json').length, 3);
     assert.ok(!proj(fake, 'h1').groupId);
   }, { seed: scenario });
 
@@ -209,7 +209,7 @@ const proj = (fake, id) => fake.get('data/projects.json').find(x => x.id === id)
     await toSettings(page);
     const box = page.locator('div.rounded-lg').filter({ hasText: '프로젝트 분류' }).last();
     const t = (await box.innerText()).replace(/\s+/g, '');
-    assert.ok(t.includes('도면3개') && t.includes('ECR1개'), t);
+    assert.ok(t.includes('도면2개') && t.includes('ECR1개') && t.includes('설계1개'), t);
     await page.getByLabel('새 분류 이름').fill('DESIGN REVIEW');
     await page.getByRole('button', { name: '분류 추가' }).click(); await settle(page);
     assert.ok(fake.get('data/project-groups.json').find(g => g.name === 'DESIGN REVIEW'));
@@ -244,11 +244,12 @@ const proj = (fake, id) => fake.get('data/projects.json').find(x => x.id === id)
     await toSettings(page);
     await page.getByRole('button', { name: '분류 도면 삭제' }).click(); await settle(page);
     assert.ok(!fake.get('data/project-groups.json').find(g => g.id === 'g1'));
-    assert.ok(['r1', 'a1', 'a3'].every(id => !proj(fake, id).groupId));
-    assert.ok(await page.locator('text=프로젝트 3개는 분류 없음으로 옮겼어요').count() >= 1);
+    assert.ok(['r1', 'a1'].every(id => !proj(fake, id).groupId));
+    assert.strictEqual(proj(fake, 'a3').groupId, 'g3', '다른 분류는 그대로');
+    assert.ok(await page.locator('text=프로젝트 2개는 분류 없음으로 옮겼어요').count() >= 1);
     await page.getByRole('button', { name: '실행취소' }).click(); await settle(page); await settle(page);
     assert.ok(fake.get('data/project-groups.json').find(g => g.id === 'g1'));
-    assert.ok(['r1', 'a1', 'a3'].every(id => proj(fake, id).groupId === 'g1'));
+    assert.ok(['r1', 'a1'].every(id => proj(fake, id).groupId === 'g1'));
   }, { seed: scenario });
 
   console.log('\n[백업·화면]');
@@ -257,14 +258,14 @@ const proj = (fake, id) => fake.get('data/projects.json').find(x => x.id === id)
     await toSettings(page);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'JSON 백업', exact: true }).click()]);
     const body = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8'));
-    assert.strictEqual(body.projectGroups.length, 2);
+    assert.strictEqual(body.projectGroups.length, 3);
     await page.locator('input[type=file][accept=".json"]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
       projectGroups: [{ id: 'zz', name: '도 면', createdAt: 1 }, { id: 'nn', name: '새 분류', createdAt: 1 }],
       projects: [P('i1', '가져온 1', '완료', { groupId: 'zz', completedAt: `${Y}-02-02` }), P('i2', '가져온 2', '완료', { groupId: 'nn', completedAt: `${Y}-02-03` })],
     })) });
     await settle(page); await settle(page);
     const gs = fake.get('data/project-groups.json');
-    assert.strictEqual(gs.length, 3);
+    assert.strictEqual(gs.length, 4);
     assert.strictEqual(proj(fake, 'i1').groupId, 'g1', '같은 이름(띄어쓰기 무시) 분류로 연결');
     assert.strictEqual(proj(fake, 'i2').groupId, gs.find(g => g.name === '새 분류').id);
   }, { seed: scenario });
