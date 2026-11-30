@@ -2089,6 +2089,7 @@ function AppendToEntrySheet({ open, notes, text, entries, projectMap, onClose, o
 
 function NotePreviewModal({ open, notes, cfg, onClose, onEdit, onDelete, onPromote, onViewEntry }) {
   useBackButtonClose(open, onClose);
+  useEscClose(open, onClose);
   if (!open || !notes || notes.length === 0) return null;
   return (
     <div className="fixed inset-0 z-[68] flex items-start sm:items-center justify-center p-4 overflow-y-auto">
@@ -3203,8 +3204,18 @@ function EntryCard({ cfg, entry, query, onEdit, onDelete, onToggleFavorite, onVi
 /* 업무일지를 "바로 수정"이 아니라 먼저 내용만 확인할 수 있게 보여주는 팝업.
    EntryCard를 그대로 재사용해서 만들었기 때문에, 그 안에 이미 있는 수정 아이콘을 누르면
    그때 이 팝업을 닫고 실제 수정 화면(EntryFormModal)을 연다. 달력 클릭, 빠른기록의 "일지 보기"에서 사용. */
+// 미리보기 팝업은 Esc로도 닫힘(통합 검색에서 열고 바로 돌아가기 쉽게). 위에 다른 팝업(수정창 등)이 떠 있을 땐 그쪽이 먼저 받음
+function useEscClose(open, onClose) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = e => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+}
 function EntryPreviewModal({ open, entry, cfg, categoryMap, onClose, onEdit, onDelete, onToggleFavorite, onViewSource }) {
   useBackButtonClose(open, onClose);
+  useEscClose(open, onClose);
   if (!open || !entry) return null;
   return (
     <div className="fixed inset-0 z-[68] flex items-start sm:items-center justify-center p-4 overflow-y-auto">
