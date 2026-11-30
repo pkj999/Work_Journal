@@ -35,10 +35,10 @@ const proj = (fake, id) => fake.get('data/projects.json').find(x => x.id === id)
 (async () => {
   console.log('\n[지난 프로젝트 폴더: 목록]');
 
-  await test('폴더 칩: 올해 → 작년 → 폐기 순, 개수 표시. 완료일 없는 옛 완료는 마지막 기록의 해로', async ({ page }) => {
+  await test('폴더 칩: 올해 → 작년 → 기타(기억할 것) → 폐기 순, 개수 표시. 완료일 없는 옛 완료는 마지막 기록의 해로', async ({ page }) => {
     await open(page);
     const t = (await folders(page).allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim());
-    assert.deepStrictEqual(t, [`${Y}년 3`, `${LY}년 2`, '폐기 1']);
+    assert.deepStrictEqual(t, [`${Y}년 3`, `${LY}년 2`, '기타 · 기억할 것 0', '폐기 1']);
     assert.ok(await folders(page).first().getAttribute('aria-expanded') === 'false', '처음엔 닫혀 있음');
   }, { seed: scenario });
 
