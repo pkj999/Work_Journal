@@ -81,9 +81,9 @@ const proj = (fake, id) => fake.get('data/projects.json').find(x => x.id === id)
   await test('분류 묶음을 접고 펼 수 있음', async ({ page }) => {
     await open(page);
     await folder(page, `${Y}년`).click();
-    await page.getByTestId('archive-panel').getByRole('button', { name: /^ECR/ }).click();
+    await page.getByTestId('archive-panel').getByRole('button', { name: /^ECR ·/ }).click();
     assert.strictEqual(await row(page, 'ECR 냉각 구조').count(), 0);
-    await page.getByTestId('archive-panel').getByRole('button', { name: /^ECR/ }).click();
+    await page.getByTestId('archive-panel').getByRole('button', { name: /^ECR ·/ }).click();
     assert.strictEqual(await row(page, 'ECR 냉각 구조').count(), 1);
   }, { seed: scenario });
 
@@ -208,8 +208,8 @@ const proj = (fake, id) => fake.get('data/projects.json').find(x => x.id === id)
   await test('분류 목록에 프로젝트 개수가 보이고, 새 분류를 추가할 수 있음', async ({ page, fake }) => {
     await toSettings(page);
     const box = page.locator('div.rounded-lg').filter({ hasText: '프로젝트 분류' }).last();
-    const t = (await box.innerText()).replace(/\s+/g, ' ');
-    assert.ok(t.includes('도면 3개') && t.includes('ECR 1개'), t);
+    const t = (await box.innerText()).replace(/\s+/g, '');
+    assert.ok(t.includes('도면3개') && t.includes('ECR1개'), t);
     await page.getByLabel('새 분류 이름').fill('DESIGN REVIEW');
     await page.getByRole('button', { name: '분류 추가' }).click(); await settle(page);
     assert.ok(fake.get('data/project-groups.json').find(g => g.name === 'DESIGN REVIEW'));

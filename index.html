@@ -4036,24 +4036,25 @@ function ProjectCard({ project, selected, onSelect, groupName }) {
 }
 
 // 고른 프로젝트의 정보 편집 패널. 이름·목적은 입력칸을 벗어날 때 저장하고, 상태·마감은 누르는 즉시 저장.
+// 완료·폐기로 바꾸면 상세가 진행 중 목록에서 폴더 안으로 자리를 옮기며 새로 그려지므로, "결과 칸으로 커서 옮기기"를 컴포넌트 밖에 기억해 둠
+let pendingResultFocusId = null;
 function ProjectDetail({ project, otherNames, groups, onCreateGroup, onUpdate, onDelete, onWrite }) {
   const [name, setName] = useState(project.name);
   const [purpose, setPurpose] = useState(project.purpose || '');
   const [nameErr, setNameErr] = useState('');
   const [dataPath, setDataPath] = useState(project.dataPath || '');
   const [result, setResult] = useState(project.result || '');
-  const [focusResult, setFocusResult] = useState(false);
   const resultRef = useRef(null);
   useEffect(() => { setName(project.name); setPurpose(project.purpose || ''); setNameErr(''); }, [project.id, project.name, project.purpose]);
   useEffect(() => { setDataPath(project.dataPath || ''); setResult(project.result || ''); }, [project.id, project.dataPath, project.result]);
   const past = isPastProject(project);
   // 완료·폐기로 바꾸면 완료일을 오늘로 저장하고, 결과(폐기 사유) 칸으로 커서를 옮겨 한 줄 남기기 쉽게 함(비워 둬도 됨)
-  useEffect(() => { if (focusResult && past && resultRef.current) { resultRef.current.focus(); setFocusResult(false); } }, [focusResult, past]);
+  useEffect(() => { if (past && pendingResultFocusId === project.id && resultRef.current) { pendingResultFocusId = null; resultRef.current.focus(); } }, [past, project.id]);
   const setStatus = st => {
     if (project.status === st) return;
     const toPast = st === '완료' || st === '폐기';
     onUpdate(project.id, { status: st, completedAt: toPast ? todayStr() : null });
-    if (toPast) setFocusResult(true);
+    pendingResultFocusId = toPast ? project.id : null;
   };
   const commitDataPath = () => { if (dataPath.trim() !== (project.dataPath || '')) onUpdate(project.id, { dataPath: dataPath.trim() }); };
   const commitResult = () => { if (result.trim() !== (project.result || '')) onUpdate(project.id, { result: result.trim() }); };
