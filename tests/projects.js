@@ -102,14 +102,15 @@ const T = (name, fn, opts = {}) => test(name, fn, { seed: scenario, ...opts }); 
 
   console.log('\n[프로젝트: 카드 목록]');
 
-  await T('정렬: 진행중(마감 빠른 순) → 보류, 완료는 접혀 있고 펼치면 보임', async ({ page }) => {
+  await T('정렬: 진행중(마감 빠른 순) → 보류, 완료는 지난 프로젝트 폴더(완료한 해)에 들어가고 폴더를 열면 보임', async ({ page }) => {
     await openMore(page);
     const names = (await cards(page).allInnerTexts()).map(t => t.split('\n')[0]);
     assert.deepStrictEqual(names, ['B설비 교체', 'A제품 생산', 'C라인 정리']);
-    assert.ok(await page.getByRole('button', { name: /완료한 프로젝트/ }).count() === 1);
-    await page.getByRole('button', { name: /완료한 프로젝트/ }).click();
-    assert.strictEqual(await cards(page).count(), 4);
-    assert.ok((await cards(page).last().innerText()).includes('D검수 끝난 건'));
+    const year = `${new Date(now - 40 * day).getFullYear()}년`; // 완료일이 없는 옛 완료 프로젝트는 마지막 기록 날짜의 해
+    const folder = page.getByTestId('archive-folder').filter({ hasText: year });
+    assert.strictEqual(await folder.count(), 1);
+    await folder.click();
+    assert.ok((await page.getByTestId('archive-row').first().innerText()).includes('D검수 끝난 건'));
   });
 
   await T('카드에 상태·마감(D-n / n일 지남)·기록 수·마지막 기록 날짜가 보이고 ISO 날짜는 안 보임', async ({ page }) => {
@@ -126,14 +127,13 @@ const T = (name, fn, opts = {}) => test(name, fn, { seed: scenario, ...opts }); 
 
   await T('마감 경고색은 진행중일 때만: 지남=빨강, 보류·완료는 회색(경고 안 함)', async ({ page }) => {
     await openMore(page);
-    await page.getByRole('button', { name: /완료한 프로젝트/ }).click();
     // Tailwind v4는 oklch 색을 쓰므로 canvas에 칠해서 rgb로 바꿔 읽음
     const col = async name => cards(page).filter({ hasText: name }).first().getByTestId('project-deadline').evaluate(el => { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.fillStyle = getComputedStyle(el).color; x.fillRect(0, 0, 1, 1); return Array.from(x.getImageData(0, 0, 1, 1).data).slice(0, 3); });
     const isRed = ([r, g, b]) => r > g + 60 && r > b + 60;
     assert.ok(isRed(await col('B설비 교체')), '진행중+지남은 빨강');
-    assert.ok(!isRed(await col('D검수 끝난 건')), '완료는 빨강 아님');
-    await cards(page).filter({ hasText: 'D검수 끝난 건' }).click();
-    assert.ok(!(await cards(page).filter({ hasText: 'D검수 끝난 건' }).innerText()).includes('오늘 마감'));
+    await page.getByTestId('archive-folder').first().click();
+    const d = await page.getByTestId('archive-row').filter({ hasText: 'D검수 끝난 건' }).innerText();
+    assert.ok(!d.includes('지남') && !d.includes('마감'), '지난 프로젝트에는 마감 경고가 없음: ' + d);
   });
 
   await T('마감이 없는 프로젝트(보류)는 마감 표시 없음', async ({ page }) => {
@@ -228,14 +228,16 @@ const T = (name, fn, opts = {}) => test(name, fn, { seed: scenario, ...opts }); 
     assert.strictEqual(putsOf(fake, 'data/projects.json').length, 0);
   });
 
-  await T('완료로 바꾸면 완료 목록으로 이동하지만 선택·상세는 유지됨', async ({ page, fake }) => {
+  await T('완료로 바꾸면 올해 폴더로 옮겨지고(폴더가 저절로 열림) 선택·상세는 유지됨', async ({ page, fake }) => {
     await openMore(page);
     await cards(page).filter({ hasText: 'A제품 생산' }).click();
     await page.getByRole('group', { name: '상태' }).getByRole('button', { name: '완료' }).click(); await settle(page);
     assert.strictEqual(await page.getByTestId('project-detail').count(), 1);
     assert.strictEqual(await timeline(page).count(), 3);
     assert.strictEqual(fake.get('data/projects.json').find(x => x.id === 'pa').status, '완료');
-    assert.ok((await cardText(page, 'A제품 생산')).includes('완료'), '카드 배지가 완료로 바뀜');
+    assert.ok((await page.getByTestId('archive-row').filter({ hasText: 'A제품 생산' }).innerText()).includes('완료'), '폴더 안 줄에 완료 배지');
+    assert.strictEqual(await cards(page).filter({ hasText: 'A제품 생산' }).count(), 0, '진행 중 카드 목록에서는 빠짐');
+    assert.strictEqual(fake.get('data/projects.json').find(x => x.id === 'pa').completedAt, ymd(now), '완료일이 오늘로 저장됨');
   });
 
   await T('목적: 입력칸을 벗어나면 저장, 바뀐 게 없으면 저장 안 함', async ({ page, fake }) => {
@@ -357,15 +359,18 @@ const T = (name, fn, opts = {}) => test(name, fn, { seed: scenario, ...opts }); 
   const save = async page => { await page.getByRole('button', { name: '저장', exact: true }).click(); await settle(page); };
   const TITLE = '예: ○○ 설비 트러블슈팅 대응';
 
-  await T('폼에 "프로젝트" 선택칸이 있고 기본은 "프로젝트 없음 · 현장 기록", 진행중·보류가 목록에 있음(완료는 맨 뒤 표기)', async ({ page }) => {
+  await T('폼에 "프로젝트" 선택칸이 있고 기본은 "프로젝트 없음 · 현장 기록", 진행 중 → 보류 → 지난 프로젝트(완료한 해 표기) 묶음 순', async ({ page }) => {
     await openNew(page);
     const sel = form(page).getByLabel(/^프로젝트/);
     assert.strictEqual(await sel.inputValue(), '');
     const opts = await sel.locator('option').allInnerTexts();
     assert.strictEqual(opts[0], '프로젝트 없음 · 현장 기록');
-    assert.ok(opts.includes('A제품 생산') && opts.includes('C라인 정리 (보류)') && opts.includes('D검수 끝난 건 (완료)'), opts.join(' | '));
+    const done = `D검수 끝난 건 (${new Date(now - 40 * day).getFullYear()} 완료)`;
+    assert.ok(opts.includes('A제품 생산') && opts.includes('C라인 정리') && opts.includes(done), opts.join(' | '));
     assert.strictEqual(opts[opts.length - 1], '+ 새 프로젝트 만들기…');
-    assert.ok(opts.indexOf('D검수 끝난 건 (완료)') > opts.indexOf('C라인 정리 (보류)'));
+    assert.ok(opts.indexOf(done) > opts.indexOf('C라인 정리') && opts.indexOf('C라인 정리') > opts.indexOf('A제품 생산'));
+    const labels = await sel.locator('optgroup').evaluateAll(els => els.map(e => e.label));
+    assert.deepStrictEqual(labels, ['진행 중', '보류', '지난 프로젝트']);
   });
 
   await T('프로젝트를 고르면 업무명이 비어 있을 때만 프로젝트 이름이 채워짐, 저장하면 projectId가 들어감', async ({ page, fake }) => {
