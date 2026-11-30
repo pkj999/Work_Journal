@@ -1,5 +1,5 @@
 // 3단계(배치) 규칙 감시: docs/DESIGN_RULES.md 2장(카드 버튼)·4장(도구 줄)·토스트 위치
-const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, goTab, settle, seed } = require('./lib');
+const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, goTab, settle, seed, gotoMemos } = require('./lib');
 
 const now = Date.now(), day = 86400000;
 const rich = () => {
@@ -42,7 +42,7 @@ const tooSmall = (list, min = 40) => list.filter(b => b.w < min || b.h < min);
     await page.waitForTimeout(300);
     let l = await sizes(page, '[aria-label$="완료 취소"], [aria-label="할 일 삭제"]');
     assert.deepStrictEqual(tooSmall(l), [], JSON.stringify(tooSmall(l)));
-    await page.getByRole('button', { name: /기억할 것/ }).click();
+    await gotoMemos(page);
     await page.waitForTimeout(300);
     l = await sizes(page, '[aria-label="기억할 것 수정"], [aria-label="기억할 것 삭제"]');
     assert.ok(l.length >= 2); assert.deepStrictEqual(tooSmall(l), [], JSON.stringify(tooSmall(l)));
@@ -102,7 +102,7 @@ const tooSmall = (list, min = 40) => list.filter(b => b.w < min || b.h < min);
       assert.ok(svgs.length >= 2);
       svgs.forEach(h => assert.strictEqual(h, trashSvg, '삭제 버튼에 휴지통이 아닌 아이콘'));
     }
-    await page.getByRole('button', { name: /기억할 것/ }).click();
+    await gotoMemos(page);
     const memo = await page.locator('button[aria-label="기억할 것 삭제"] svg').evaluateAll(els => els.map(e => e.innerHTML));
     assert.ok(memo.length >= 1 && memo.every(h => h === trashSvg), '메모 삭제는 휴지통 아이콘이어야 함');
   }, { seed: rich });

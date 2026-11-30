@@ -1,7 +1,7 @@
 // 4단계(표기) 규칙 감시: docs/DESIGN_RULES.md 5장(날짜·시각)·6장(용어)·9장(문구 톤)
 const fs = require('fs');
 const path = require('path');
-const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, goTab, settle, seed } = require('./lib');
+const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, goTab, settle, seed, gotoMemos } = require('./lib');
 
 const now = Date.now(), day = 86400000;
 const iso = d => new Date(d).toISOString().slice(0, 10);
@@ -87,7 +87,7 @@ const attrText = page => page.evaluate(() => [...document.querySelectorAll('[ari
     ['빠른 기록', async p => { await gotoQuick(p); }],
     ['빠른 기록 휴지통', async p => { await gotoQuick(p); await p.getByRole('button', { name: /휴지통/ }).first().click(); await p.waitForTimeout(300); }],
     ['할 일', async p => { await gotoTodos(p); }],
-    ['기억할 것', async p => { await gotoTodos(p); await p.getByRole('button', { name: /기억할 것/ }).click(); await p.waitForTimeout(300); }],
+    ['기억할 것', async p => { await gotoTodos(p); await gotoMemos(p); await p.waitForTimeout(300); }],
     ['설정', async p => { await goTab(p, '설정'); }],
   ];
   for (const [name, go] of screens) {
@@ -131,8 +131,7 @@ const attrText = page => page.evaluate(() => [...document.querySelectorAll('[ari
   }, { seed: rich });
 
   await test('기억할 것이 비었을 때 안내 문구도 용어·해요체를 따름', async ({ page }) => {
-    await gotoTodos(page);
-    await page.getByRole('button', { name: /기억할 것/ }).click();
+    await gotoMemos(page);
     await page.waitForTimeout(300);
     const t = await bodyText(page);
     assert.ok(t.includes('아직 기억할 것이 없어요.'), t.slice(0, 300));

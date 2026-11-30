@@ -1,5 +1,5 @@
 // 1단계(안전): 모든 "삭제"는 되돌릴 수 있어야 함 — docs/DESIGN_RULES.md 1장
-const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, settle, seed } = require('./lib');
+const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, settle, seed, gotoMemos } = require('./lib');
 
 // 카드 순서에 기대지 않으려고 이름으로 검색해 그 일지 한 장만 남긴 뒤 삭제 버튼을 누름 (프로젝트A = e1)
 const searchBox = page => page.getByPlaceholder('업무명, 내용, 문제해결, 태그 검색…');
@@ -13,7 +13,7 @@ const undoBtn = page => page.getByRole('button', { name: '실행취소' });
 const memoSeed = () => { const d = seed(); d['data/memos.json'] = [
   { id: 'm1', text: '첫째 기억', tags: [], createdAt: 1, updatedAt: 1 },
   { id: 'm2', text: '둘째 기억', tags: ['t'], createdAt: 2, updatedAt: 2 }]; return d; };
-const openMemos = async page => { await gotoTodos(page); await page.getByRole('button', { name: /기억할 것/ }).click(); await page.waitForTimeout(400); };
+const openMemos = async page => { await gotoMemos(page); await page.waitForTimeout(100); };
 
 (async () => {
   console.log('\n[안전: 일지]');
@@ -234,12 +234,13 @@ const openMemos = async page => { await gotoTodos(page); await page.getByRole('b
     assert.strictEqual(fake.get('data/memos.json').length, 1);
   }, { seed: memoSeed });
 
-  await test('메모 삭제 대기 중에도 "기억할 것 · N" 개수가 바로 줄어듦', async ({ page }) => {
+  await test('메모 삭제 대기 중에도 기타 폴더의 "기억할 것" 개수가 바로 줄어듦', async ({ page }) => {
     await openMemos(page);
-    assert.ok(await page.getByRole('button', { name: /기억할 것 · 2/ }).count() === 1);
+    const chip = () => page.getByTestId('archive-folder').filter({ hasText: '기억할 것' }).innerText();
+    assert.ok(/기억할 것\s*2/.test(await chip()), await chip());
     await page.locator('[aria-label="기억할 것 삭제"]').first().click();
     await page.waitForTimeout(300);
-    assert.ok(await page.getByRole('button', { name: /기억할 것 · 1/ }).count() === 1);
+    assert.ok(/기억할 것\s*1/.test(await chip()), await chip());
   }, { seed: memoSeed });
 
   console.log('\n[안전: 용어·문구]');

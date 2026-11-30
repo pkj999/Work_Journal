@@ -1,5 +1,5 @@
 // 원본 빠른 기록 팝업 / 줄바꿈 / 작성·수정 시각 / 할 일·기억할 것은 연필 아이콘으로만 수정
-const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, goTab, settle, seed } = require('./lib');
+const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, goTab, settle, seed, gotoMemos } = require('./lib');
 
 const search = async (page, q) => { await page.getByPlaceholder('업무명, 내용, 문제해결, 태그 검색…').fill(q); await page.waitForTimeout(400); };
 const T = (y, mo, d, h, mi) => new Date(y, mo - 1, d, h, mi).getTime();
@@ -188,8 +188,7 @@ const rich = () => {
   }, { seed: () => { const d = seed(); const t = d['data/todos.json']; Object.assign(t[0], { createdAt: T(2026, 9, 29, 8, 0), updatedAt: T(2026, 9, 30, 9, 5) }); Object.assign(t[1], { createdAt: T(2026, 9, 29, 8, 1), updatedAt: T(2026, 9, 29, 8, 1) }); return d; } });
 
   await test('기억할 것(메모): 작성/수정 일시 표시', async ({ page }) => {
-    await gotoTodos(page);
-    await page.getByRole('button', { name: /기억할 것/ }).click();
+    await gotoMemos(page);
     await page.waitForTimeout(400);
     const s = await page.getByTestId('memo-stamp').allInnerTexts();
     assert.ok(s.some(t => t.includes('작성 09.29 08:00') && t.includes('수정 09.30 09:05')), JSON.stringify(s));
@@ -241,8 +240,7 @@ const rich = () => {
   });
 
   await test('기억할 것 텍스트를 눌러도 수정 안 됨, 연필 아이콘으로는 수정됨', async ({ page, fake }) => {
-    await gotoTodos(page);
-    await page.getByRole('button', { name: /기억할 것/ }).click();
+    await gotoMemos(page);
     await page.waitForTimeout(400);
     await page.locator('text=기억할 메모').first().click();
     await page.waitForTimeout(300);

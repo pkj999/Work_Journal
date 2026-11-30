@@ -2,7 +2,7 @@
 // 소스 정적 검사(빠름) + 팝업이 어느 탭에서든 열리는지 실제 브라우저 확인
 const fs = require('fs');
 const path = require('path');
-const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, goTab, settle, seed } = require('./lib');
+const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, goTab, settle, seed, gotoMemos } = require('./lib');
 
 const src = fs.readFileSync(process.env.INDEX || path.join(__dirname, '..', 'index.html'), 'utf8').split('\n');
 const funcs = src.map((l, i) => { const m = l.match(/^function (\w+)\(/); return m ? [i, m[1]] : null; }).filter(Boolean);
@@ -142,7 +142,7 @@ console.log('\n[5단계: 소스 구조 규칙 — 정적 검사]');
     await page.locator('[aria-label="할 일 수정 저장"]').click();
     await settle(page);
     assert.ok(fake.get('data/todos.json').some(t => t.text === '수정된 할일'));
-    await page.getByRole('button', { name: /기억할 것/ }).click();
+    await gotoMemos(page);
     await page.waitForTimeout(300);
     await page.locator('[aria-label="기억할 것 수정"]').first().click();
     const b2 = await page.locator('[aria-label="기억할 것 수정 취소"]').boundingBox();
@@ -185,7 +185,7 @@ console.log('\n[5단계: 소스 구조 규칙 — 정적 검사]');
     await gotoTodos(page); await audit(page, '할 일');
     await page.locator('[aria-label="할 일 수정"]').first().click(); await page.waitForTimeout(250); await audit(page, '할 일 수정 줄');
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: /기억할 것/ }).click(); await page.waitForTimeout(300); await audit(page, '기억할 것');
+    await gotoMemos(page); await page.waitForTimeout(300); await audit(page, '기억할 것');
     await page.locator('[aria-label="기억할 것 수정"]').first().click(); await page.waitForTimeout(250); await audit(page, '기억할 것 수정 줄');
     await gotoEntries(page); await audit(page, '업무일지 목록');
     for (const v of ['달력', '모아보기', '하이라이트']) { await page.getByRole('button', { name: v }).click(); await page.waitForTimeout(300); await audit(page, v); }
