@@ -522,12 +522,11 @@ const selectedText = async page => (await bar(page).locator('[aria-live]').inner
     assert.strictEqual(await checks(page).count(), 2);
   });
 
-  await test('"기억할 것" 탭으로 넘어가면 선택 모드 종료', async ({ page }) => {
+  await test('할 일 탭에는 할 일만 있음(기억할 것은 업무일지 > 모아보기 > 기타 폴더로 옮김)', async ({ page }) => {
     await gotoTodos(page);
+    assert.strictEqual(await page.getByRole('button', { name: /기억할 것/ }).count(), 0);
     await startSelect(page);
-    await page.getByRole('button', { name: /기억할 것/ }).click();
-    await page.waitForTimeout(300);
-    assert.strictEqual(await bar(page).count(), 0);
+    assert.strictEqual(await bar(page).count(), 1);
   });
 
   await test('선택 모드에서 완료 원 버튼/삭제 X 버튼은 눌리지 않음', async ({ page, fake }) => {

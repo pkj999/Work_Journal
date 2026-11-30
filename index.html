@@ -259,7 +259,7 @@ const Upload = mkIcon('upload');
 =========================================================== */
 // 지금 보고 있는 화면이 최신 배포본인지 헷갈릴 때(캐시 문제 등) 설정 탭 맨 아래에서 확인하는 용도.
 // index.html/sw.js를 의미 있게 바꿀 때마다 이 값도 같이 올려주세요.
-const APP_VERSION = 'ver.50 · 2026.11.30';
+const APP_VERSION = 'ver.51 · 2026.11.30';
 const CONFIG_KEY = 'workjournal.ghconfig.v1';
 const THEME_KEY = 'workjournal.theme.v1';
 const PATH_ENTRIES = 'data/entries.json';
@@ -2089,6 +2089,7 @@ function AppendToEntrySheet({ open, notes, text, entries, projectMap, onClose, o
 
 function NotePreviewModal({ open, notes, cfg, onClose, onEdit, onDelete, onPromote, onViewEntry }) {
   useBackButtonClose(open, onClose);
+  useEscClose(open, onClose);
   if (!open || !notes || notes.length === 0) return null;
   return (
     <div className="fixed inset-0 z-[68] flex items-start sm:items-center justify-center p-4 overflow-y-auto">
@@ -2333,9 +2334,7 @@ function QuickCaptureTab({ cfg, notes, phrases, editingNote, onEditNote, onAdd, 
 /* ===========================================================
    할 일 탭
 =========================================================== */
-function TodoTab({ todos, onAdd, onToggle, onDelete, onEdit, onClearDone, onBulkComplete, onBulkDelete, memos, onAddMemo, onEditMemo, onDeleteMemo }) {
-  // 할 일(일회성, 완료하면 사라짐)과 기억할 것(계속 쌓이는 상시 메모)을 이름부터 헷갈리지 않게 세그먼트로 분리
-  const [segment, setSegment] = useState('todo');
+function TodoTab({ todos, onAdd, onToggle, onDelete, onEdit, onClearDone, onBulkComplete, onBulkDelete }) {
   const [text, setText] = useState('');
   const [due, setDue] = useState('');
   const [showDone, setShowDone] = useState(false);
@@ -2405,7 +2404,6 @@ function TodoTab({ todos, onAdd, onToggle, onDelete, onEdit, onClearDone, onBulk
   const selectableTodos = useMemo(() => [...pending, ...(showDone ? done : [])], [pending, done, showDone]);
   const selectableIds = useMemo(() => selectableTodos.map(t => t.id), [selectableTodos]);
   useEffect(() => { if (sel.active) sel.prune(new Set(selectableIds)); }, [sel.active, selectableIds]);
-  useEffect(() => { if (sel.active && segment !== 'todo') sel.stop(); }, [segment, sel.active]);
   const selectedIds = selectableIds.filter(id => sel.ids.has(id));
   const selectedTodos = selectableTodos.filter(t => sel.ids.has(t.id));
   const allSelectedDone = selectedTodos.length > 0 && selectedTodos.every(t => t.done);
@@ -2456,20 +2454,7 @@ function TodoTab({ todos, onAdd, onToggle, onDelete, onEdit, onClearDone, onBulk
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-1 gap-1">
-        <button onClick={() => setSegment('todo')}
-          className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-[13px] font-medium transition-colors ${segment === 'todo' ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}>
-          <ListChecks size={14} /> 할 일
-        </button>
-        <button onClick={() => setSegment('memo')}
-          className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-[13px] font-medium transition-colors ${segment === 'memo' ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}>
-          <Quote size={14} /> 기억할 것{memos.length > 0 ? ` · ${memos.length}` : ''}
-        </button>
-      </div>
-
-      {segment === 'memo' ? (
-        <MemoSection memos={memos} onAdd={onAddMemo} onEdit={onEditMemo} onDelete={onDeleteMemo} />
-      ) : (
+      {/* 기억할 것은 업무일지 탭 > 모아보기 > 기타 폴더로 옮김(찾을 때는 헤더의 통합 검색) */}
       <>
       {(overdueCount > 0 || todayCount > 0) && (
         <div className="flex items-center gap-2 rounded-lg border border-[#F0654A]/25 bg-[#F0654A0D] px-3 py-2 text-[12px] text-[#F0654A]">
@@ -2545,7 +2530,6 @@ function TodoTab({ todos, onAdd, onToggle, onDelete, onEdit, onClearDone, onBulk
         </SelectionBar>
       )}
       </>
-      )}
     </div>
   );
 }
@@ -3220,8 +3204,18 @@ function EntryCard({ cfg, entry, query, onEdit, onDelete, onToggleFavorite, onVi
 /* 업무일지를 "바로 수정"이 아니라 먼저 내용만 확인할 수 있게 보여주는 팝업.
    EntryCard를 그대로 재사용해서 만들었기 때문에, 그 안에 이미 있는 수정 아이콘을 누르면
    그때 이 팝업을 닫고 실제 수정 화면(EntryFormModal)을 연다. 달력 클릭, 빠른기록의 "일지 보기"에서 사용. */
+// 미리보기 팝업은 Esc로도 닫힘(통합 검색에서 열고 바로 돌아가기 쉽게). 위에 다른 팝업(수정창 등)이 떠 있을 땐 그쪽이 먼저 받음
+function useEscClose(open, onClose) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = e => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+}
 function EntryPreviewModal({ open, entry, cfg, categoryMap, onClose, onEdit, onDelete, onToggleFavorite, onViewSource }) {
   useBackButtonClose(open, onClose);
+  useEscClose(open, onClose);
   if (!open || !entry) return null;
   return (
     <div className="fixed inset-0 z-[68] flex items-start sm:items-center justify-center p-4 overflow-y-auto">
@@ -3876,13 +3870,13 @@ function ArchiveRow({ project, selected, onSelect }) {
   );
 }
 
-function PastProjectFolders({ folders, groupMap, openFolder, onToggleFolder, selectedId, onSelect, renderDetail }) {
+function PastProjectFolders({ folders, groupMap, openFolder, onToggleFolder, selectedId, onSelect, renderDetail, renderMemo }) {
   const [collapsed, setCollapsed] = useState({}); // 접어 둔 분류 묶음 "폴더id:분류id"
   if (!folders.length) return null;
   const cur = folders.find(f => f.id === openFolder);
   return (
     <div className="space-y-2">
-      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">지난 프로젝트</div>
+      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">지난 프로젝트 <span className="font-normal">· 기타(기억할 것)</span></div>
       <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="지난 프로젝트 폴더">
         {folders.map(f => {
           const open = openFolder === f.id;
@@ -3893,6 +3887,7 @@ function PastProjectFolders({ folders, groupMap, openFolder, onToggleFolder, sel
                 : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}>
               <span className="text-[#E8A93B]"><FolderIcon open={open} /></span>
               {f.label}
+              {f.kind === 'memo' && <span className={`text-[11px] font-normal ${open ? 'opacity-80' : 'text-slate-500 dark:text-slate-400'}`}>· 기억할 것</span>}
               <span className={`font-mono text-[11px] font-normal ${open ? 'opacity-80' : 'text-slate-500 dark:text-slate-400'}`}>{f.items.length}</span>
             </button>
           );
@@ -3904,7 +3899,7 @@ function PastProjectFolders({ folders, groupMap, openFolder, onToggleFolder, sel
             <span className="text-[15px] font-semibold text-slate-800 dark:text-slate-100">{cur.title}</span>
             <span className="text-[12px] text-slate-500 dark:text-slate-400">{cur.items.length}개</span>
           </div>
-          {groupByProjectGroup(cur.items, groupMap).map(g => {
+          {cur.kind === 'memo' ? renderMemo() : groupByProjectGroup(cur.items, groupMap).map(g => {
             const key = `${cur.id}:${g.id}`;
             const open = !collapsed[key];
             return (
@@ -4383,7 +4378,126 @@ function StickyWidget({ win, dark, todos, projectList, memos, lastSynced, loadin
   );
 }
 
-function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, onEdit, onDelete, onToggleFavorite, onBulkDelete, onBulkFavorite, onBulkField, onRestore, onPermanentDelete, onBulkRestore, onBulkPermanentDelete, onViewSource, onPreviewEntry, hasArchives, archivesLoaded, archiveLoading, onLoadArchives, projectRecords, onCreateProject, onUpdateProject, onDeleteProject, onWriteForProject, onPromoteTitle, projectGroups, onCreateGroup }) {
+/* ===========================================================
+   통합 검색 — 헤더의 돋보기(또는 / 키)로 어느 탭에서든 열림.
+   기억할 것을 맨 위에(내용을 그 자리에서 다 보여줌), 그다음 프로젝트·일지·빠른 기록. 여러 단어는 모두 들어간 것만.
+=========================================================== */
+const SEARCH_LIMIT = 8;
+function searchWords(q) { return (q || '').toLowerCase().split(/\s+/).filter(Boolean); }
+function matchesAll(words, parts) {
+  const hay = parts.filter(Boolean).map(x => stripEmph(String(x))).join('\n').toLowerCase();
+  return words.every(w => hay.includes(w));
+}
+function GlobalSearch({ open, onClose, memos, projectList, groupMap, entries, notes, onOpenProject, onOpenEntry, onOpenNote }) {
+  useBackButtonClose(open, onClose);
+  const [q, setQ] = useState('');
+  const inputRef = useRef(null);
+  useEffect(() => { if (open) { setQ(''); setTimeout(() => inputRef.current && inputRef.current.focus(), 30); } }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = e => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  const words = searchWords(q);
+  const res = useMemo(() => {
+    if (!words.length) return null;
+    const m = (memos || []).filter(x => matchesAll(words, [x.text, ...(x.tags || [])]))
+      .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+    const p = (projectList || []).filter(x => matchesAll(words, [x.name, x.purpose, x.result, x.dataPath, (groupMap[x.groupId] || {}).name]));
+    const e = (entries || []).filter(x => !x.deleted && matchesAll(words, [x.title, x.overview, ...(x.bullets || []), x.problem, x.solution, x.lesson, ...(x.tags || [])]))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const n = (notes || []).filter(x => !x.deleted && matchesAll(words, [x.text])).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return { m, p, e, n };
+  }, [q, memos, projectList, groupMap, entries, notes]);
+  if (!open) return null;
+  const hl = words.join(' ');
+  const head = (label, list) => (
+    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-3 mb-1.5">{label} <span className="font-normal">· {list.length}{list.length > SEARCH_LIMIT ? ` (위 ${SEARCH_LIMIT}건만 보여요)` : ''}</span></div>
+  );
+  const firstHit = x => [x.overview, ...(x.bullets || []), x.problem, x.solution, x.lesson].find(t => t && matchesAll(words, [t])) || x.overview || (x.bullets || [])[0] || '';
+  const total = res ? res.m.length + res.p.length + res.e.length + res.n.length : 0;
+  return (
+    <div className="fixed inset-0 z-[70] flex items-start justify-center p-4 overflow-y-auto" role="dialog" aria-label="통합 검색">
+      <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative wj-modal-pop w-full max-w-2xl mt-6 sm:mt-14 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-3.5">
+        <div className="flex items-center gap-2">
+          <Search size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
+          <input ref={inputRef} value={q} onChange={e => setQ(e.target.value)} aria-label="통합 검색어" placeholder="기억할 것·프로젝트·일지·빠른 기록에서 찾기"
+            className="flex-1 min-w-0 px-1 py-2 text-[15px] bg-transparent text-slate-800 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none" />
+          <IconButton label="통합 검색 닫기" onClick={onClose} className="-mr-1.5"><X size={16} /></IconButton>
+        </div>
+        <div className="border-t border-slate-100 dark:border-slate-800 mt-1.5 max-h-[70vh] overflow-y-auto" data-testid="search-results">
+          {!res && <p className="text-[12px] text-slate-500 dark:text-slate-400 py-4 text-center">단어를 입력하면 기억할 것을 먼저, 그다음 프로젝트·일지·빠른 기록을 한 번에 찾아요. 여러 단어는 모두 들어간 것만 나와요.</p>}
+          {res && total === 0 && <p className="text-[13px] text-slate-500 dark:text-slate-400 py-6 text-center">찾는 내용이 없어요.</p>}
+          {res && res.m.length > 0 && (
+            <React.Fragment>
+              {head('기억할 것', res.m)}
+              <div className="space-y-1.5">
+                {res.m.slice(0, SEARCH_LIMIT).map(x => (
+                  <div key={x.id} data-testid="search-memo" className="rounded-lg border border-slate-200 dark:border-slate-800 bg-amber-50/40 dark:bg-amber-500/5 px-3 py-2">
+                    <p className="text-[13px] text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed"><HighlightText text={x.text} query={hl} /></p>
+                    {(x.tags || []).length > 0 && <div className="flex flex-wrap gap-1 mt-1">{x.tags.map(t => <span key={t} className="text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">#{t}</span>)}</div>}
+                  </div>
+                ))}
+              </div>
+            </React.Fragment>
+          )}
+          {res && res.p.length > 0 && (
+            <React.Fragment>
+              {head('프로젝트', res.p)}
+              <div className="space-y-1.5">
+                {res.p.slice(0, SEARCH_LIMIT).map(x => (
+                  <button key={x.id} type="button" data-testid="search-project" onClick={() => onOpenProject(x.id)}
+                    className="w-full text-left rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 hover:border-slate-300 dark:hover:border-slate-600">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 break-words"><HighlightText text={x.name} query={hl} /></span>
+                      <span className={`text-[11px] font-medium px-1.5 py-0.5 rounded-md ${PROJECT_STATUS_STYLE[x.status] || ''}`}>{x.status}</span>
+                    </div>
+                    {(x.result || x.purpose) && <p className="text-[12px] text-slate-600 dark:text-slate-300 line-clamp-1 break-words mt-0.5"><HighlightText text={x.result || x.purpose} query={hl} /></p>}
+                  </button>
+                ))}
+              </div>
+            </React.Fragment>
+          )}
+          {res && res.e.length > 0 && (
+            <React.Fragment>
+              {head('일지', res.e)}
+              <div className="space-y-1.5">
+                {res.e.slice(0, SEARCH_LIMIT).map(x => (
+                  <button key={x.id} type="button" data-testid="search-entry" onClick={() => onOpenEntry(x.id)}
+                    className="w-full text-left rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 hover:border-slate-300 dark:hover:border-slate-600">
+                    <div className="flex items-baseline gap-2 flex-wrap">
+                      <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 break-words"><HighlightText text={x.title || '(제목 없음)'} query={hl} /></span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">{fmtDateShort(x.date)}</span>
+                    </div>
+                    {firstHit(x) && <p className="text-[12px] text-slate-600 dark:text-slate-300 line-clamp-2 break-words mt-0.5"><HighlightText text={firstHit(x)} query={hl} /></p>}
+                  </button>
+                ))}
+              </div>
+            </React.Fragment>
+          )}
+          {res && res.n.length > 0 && (
+            <React.Fragment>
+              {head('빠른 기록', res.n)}
+              <div className="space-y-1.5 pb-1">
+                {res.n.slice(0, SEARCH_LIMIT).map(x => (
+                  <button key={x.id} type="button" data-testid="search-note" onClick={() => onOpenNote(x.id)}
+                    className="w-full text-left rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 hover:border-slate-300 dark:hover:border-slate-600">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{fmtDateShort(dateKeyFromDate(new Date(x.createdAt || 0)))} {fmtTime(x.createdAt)}</div>
+                    <p className="text-[13px] text-slate-700 dark:text-slate-200 line-clamp-2 break-words"><HighlightText text={x.text} query={hl} /></p>
+                  </button>
+                ))}
+              </div>
+            </React.Fragment>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, onEdit, onDelete, onToggleFavorite, onBulkDelete, onBulkFavorite, onBulkField, onRestore, onPermanentDelete, onBulkRestore, onBulkPermanentDelete, onViewSource, onPreviewEntry, hasArchives, archivesLoaded, archiveLoading, onLoadArchives, projectRecords, onCreateProject, onUpdateProject, onDeleteProject, onWriteForProject, onPromoteTitle, projectGroups, onCreateGroup, memos, onAddMemo, onEditMemo, onDeleteMemo, navProject }) {
   const [query, setQuery] = useState('');
   const [projectFilter, setProjectFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -4480,7 +4594,16 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
     if (pr) { setNewProjName(''); setNewProjOpen(false); setTimelineProject(null); setSelProjectId(pr.id); }
   };
   const activeProjects = projectList.filter(x => !isPastProject(x));
-  const pastFolders = useMemo(() => buildPastFolders(projectList), [projectList]);
+  const projectFolders = useMemo(() => buildPastFolders(projectList), [projectList]);
+  // 폴더 순서: 연도(최근 먼저) → 기타(기억할 것) → 폐기
+  const pastFolders = useMemo(() => {
+    const etc = { id: 'etc', kind: 'memo', label: '기타', title: '기억할 것', items: memos || [] };
+    const k = projectFolders.findIndex(f => f.id === 'dropped');
+    return k < 0 ? [...projectFolders, etc] : [...projectFolders.slice(0, k), etc, ...projectFolders.slice(k)];
+  }, [projectFolders, memos]);
+  const renderMemo = () => <MemoSection memos={memos || []} onAdd={onAddMemo} onEdit={onEditMemo} onDelete={onDeleteMemo} />;
+  // 통합 검색에서 프로젝트를 누르면 모아보기로 와서 그 프로젝트를 엶
+  useEffect(() => { if (navProject && navProject.id) { setView('project'); setTimelineProject(null); setSelProjectId(navProject.id); } }, [navProject]);
   const groupMap = useMemo(() => { const m = {}; (projectGroups || []).forEach(g => { m[g.id] = g; }); return m; }, [projectGroups]);
   const selProject = selProjectId ? projectById[selProjectId] : null;
   // 고른 프로젝트를 완료·폐기로 바꾸면 그 폴더를 펼쳐서 상세가 계속 보이게 함
@@ -4708,7 +4831,11 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
       ) : view === 'project' ? (
         <React.Fragment>
           {activeEntries.length === 0 && projectList.length === 0 ? (
-            <div className="text-center py-14 text-slate-500 dark:text-slate-400 text-[13px]">아직 모아볼 일지가 없어요.</div>
+            <div className="space-y-4">
+              <div className="text-center py-10 text-slate-500 dark:text-slate-400 text-[13px]">아직 모아볼 일지가 없어요.</div>
+              <PastProjectFolders folders={pastFolders} groupMap={groupMap} openFolder={openFolder} onToggleFolder={toggleFolder}
+                selectedId={null} onSelect={pickProject} renderDetail={renderProjectDetail} renderMemo={renderMemo} />
+            </div>
           ) : (
             <React.Fragment>
               {/* 모아보기: 프로젝트(업무명)나 태그를 고르면 날짜와 상관없이 그 기록만 날짜순으로 모아서 보여줌 */}
@@ -4735,12 +4862,10 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
                     </div>
                   )}
                   {selProject && !isPastProject(selProject) && <div className="mt-2">{renderProjectDetail()}</div>}
-                  {pastFolders.length > 0 && (
-                    <div className="mt-3.5">
-                      <PastProjectFolders folders={pastFolders} groupMap={groupMap} openFolder={openFolder} onToggleFolder={toggleFolder}
-                        selectedId={selProject && isPastProject(selProject) ? selProject.id : null} onSelect={pickProject} renderDetail={renderProjectDetail} />
-                    </div>
-                  )}
+                  <div className="mt-3.5">
+                    <PastProjectFolders folders={pastFolders} groupMap={groupMap} openFolder={openFolder} onToggleFolder={toggleFolder}
+                      selectedId={selProject && isPastProject(selProject) ? selProject.id : null} onSelect={pickProject} renderDetail={renderProjectDetail} renderMemo={renderMemo} />
+                  </div>
                 </div>
 
                 {projectsByYear.length > 0 && (
@@ -5104,6 +5229,8 @@ function App() {
   const [editingNote, setEditingNote] = useState(null); // 빠른 기록 수정 모달 — 업무일지 카드에서 "원본 보기"로도 열 수 있어서 App에서 관리
   const [previewEntryId, setPreviewEntryId] = useState(null); // 업무일지 "확인 먼저" 팝업 — 달력 클릭, 빠른기록의 "일지 보기"에서 사용
   const [previewNoteIds, setPreviewNoteIds] = useState([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [navProject, setNavProject] = useState(null); // 통합 검색 → 모아보기에서 이 프로젝트를 엶 { id, n }
   const [mergeIds, setMergeIds] = useState([]);       // 합치기 시트에 올린 빠른 기록 id들
   const [appendOpen, setAppendOpen] = useState(false); // 합치기 → "기존 일지에 덧붙이기" 화면
   const [mergeDoneKey, setMergeDoneKey] = useState(0); // 합치기가 끝날 때마다 올려서 빠른 기록 탭의 선택 모드를 끝냄 // 빠른 기록 "확인 먼저" 팝업 — 업무일지의 "원본 보기"에서 사용
@@ -5941,6 +6068,18 @@ function App() {
       setSavingNoteEdit(false);
     }
   };
+
+  useEffect(() => {
+    const onKey = e => {
+      const t = e.target, tag = t && t.tagName;
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable);
+      if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); setSearchOpen(true); return; }
+      if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setSearchOpen(true); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const searchGroupMap = useMemo(() => { const m = {}; projectGroups.forEach(g => { m[g.id] = g; }); return m; }, [projectGroups]);
 
   /* 빠른 기록 합치기 */
   const mergeNotes = useMemo(() => mergeIds.map(id => quickNotes.find(n => n.id === id)).filter(n => n && !n.deleted && !n.processed && !n._readonly), [mergeIds, quickNotes]);
@@ -6781,6 +6920,7 @@ function App() {
           <header className="flex items-center justify-between mb-4">
             <Logo />
             <div className="flex items-center gap-1.5">
+              <IconButton label="통합 검색" title="통합 검색 ( / )" onClick={() => setSearchOpen(true)}><Search size={16} /></IconButton>
               <span className="hidden md:inline-flex">
                 <IconButton label={sticky ? '스티커 창 닫기' : '스티커 창 띄우기'} onClick={toggleSticky} tone={sticky ? 'star-on' : 'default'}><StickyNote size={16} /></IconButton>
               </span>
@@ -6836,8 +6976,8 @@ function App() {
           <React.Fragment>
           {tab === 'quick' && <QuickCaptureTab cfg={cfg} notes={displayNotes} phrases={phrases} editingNote={editingNote} onEditNote={setEditingNote} onAdd={handleAddNote} onDelete={handleDeleteNote} onBulkDelete={handleBulkDeleteNotes} onRestore={handleRestoreNote} onPermanentDelete={handlePermanentDeleteNote} onEditSave={handleEditNoteSave} onPromote={handlePromote} onViewEntry={handleViewLinkedEntry} uploading={uploading} savingEdit={savingNoteEdit} hasArchives={hasArchives} archivesLoaded={archivesLoaded} archiveLoading={archiveLoading} onLoadArchives={loadArchives} onMerge={startMerge} mergeDoneKey={mergeDoneKey} onBulkRestore={handleBulkRestoreNotes} onBulkPermanentDelete={handleBulkPermanentDeleteNotes} />}
           {tab === 'todos' && <TodoTab todos={visibleTodos} onAdd={handleAddTodo} onToggle={handleToggleTodo} onDelete={handleDeleteTodo} onEdit={handleEditTodo} onClearDone={handleClearDoneTodos} onBulkComplete={handleBulkCompleteTodos} onBulkDelete={handleBulkDeleteTodos}
-            memos={visibleMemos} onAddMemo={handleAddMemo} onEditMemo={handleEditMemo} onDeleteMemo={handleDeleteMemo} />}
-          {tab === 'entries' && <EntriesTab cfg={cfg} entries={displayEntries} notes={displayNotes} categories={allCategories} categoryMap={allCategoryMap} onOpenNew={openNewEntry} onEdit={openEditEntry} onDelete={handleDeleteEntry} onToggleFavorite={handleToggleFavorite} onBulkDelete={handleBulkDeleteEntries} onBulkFavorite={handleBulkFavoriteEntries} onBulkField={handleBulkFieldEntries} onRestore={handleRestoreEntry} onPermanentDelete={handlePermanentDeleteEntry} onViewSource={handleViewSourceNote} onPreviewEntry={entry => setPreviewEntryId(entry.id)} hasArchives={hasArchives} archivesLoaded={archivesLoaded} archiveLoading={archiveLoading} onLoadArchives={loadArchives} projectRecords={projects} onCreateProject={handleCreateProject} onUpdateProject={handleUpdateProject} onDeleteProject={handleDeleteProject} onWriteForProject={openNewEntryForProject} onPromoteTitle={handlePromoteTitle} onBulkRestore={handleBulkRestoreEntries} onBulkPermanentDelete={handleBulkPermanentDeleteEntries} projectGroups={projectGroups} onCreateGroup={handleCreateGroup} />}
+           />}
+          {tab === 'entries' && <EntriesTab cfg={cfg} entries={displayEntries} notes={displayNotes} categories={allCategories} categoryMap={allCategoryMap} onOpenNew={openNewEntry} onEdit={openEditEntry} onDelete={handleDeleteEntry} onToggleFavorite={handleToggleFavorite} onBulkDelete={handleBulkDeleteEntries} onBulkFavorite={handleBulkFavoriteEntries} onBulkField={handleBulkFieldEntries} onRestore={handleRestoreEntry} onPermanentDelete={handlePermanentDeleteEntry} onViewSource={handleViewSourceNote} onPreviewEntry={entry => setPreviewEntryId(entry.id)} hasArchives={hasArchives} archivesLoaded={archivesLoaded} archiveLoading={archiveLoading} onLoadArchives={loadArchives} projectRecords={projects} onCreateProject={handleCreateProject} onUpdateProject={handleUpdateProject} onDeleteProject={handleDeleteProject} onWriteForProject={openNewEntryForProject} onPromoteTitle={handlePromoteTitle} onBulkRestore={handleBulkRestoreEntries} onBulkPermanentDelete={handleBulkPermanentDeleteEntries} projectGroups={projectGroups} onCreateGroup={handleCreateGroup} memos={visibleMemos} onAddMemo={handleAddMemo} onEditMemo={handleEditMemo} onDeleteMemo={handleDeleteMemo} navProject={navProject} />}
           {tab === 'settings' && (
             <div className="space-y-6">
               <div className="space-y-2.5">
@@ -6895,6 +7035,11 @@ function App() {
       <NoteEditModal open={!!editingNote} note={editingNote} cfg={editingNote ? repoCfgFor(cfg, editingNote._repo) : cfg} onClose={() => setEditingNote(null)}
         onSave={(note, newText, keepImages, newFiles) => { handleEditNoteSave(note, newText, keepImages, newFiles); setEditingNote(null); }} saving={savingNoteEdit} />
       <NotePreviewModal open={previewNotes.length > 0} notes={previewNotes} cfg={cfg} onClose={() => setPreviewNoteIds([])} onEdit={setEditingNote} onDelete={handleDeleteNoteFromPreview} onPromote={handlePromote} onViewEntry={handleViewLinkedEntry} />
+      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} memos={visibleMemos} projectList={buildProjectList(projects, displayEntries)} groupMap={searchGroupMap}
+        entries={displayEntries} notes={displayNotes}
+        onOpenProject={id => { setSearchOpen(false); setTab('entries'); setNavProject({ id, n: Date.now() }); }}
+        onOpenEntry={id => { setSearchOpen(false); setPreviewEntryId(id); }}
+        onOpenNote={id => { setSearchOpen(false); setPreviewNoteIds([id]); }} />
       <MergeNotesSheet open={mergeNotes.length > 0 && !appendOpen} notes={mergeNotes} text={mergeText} onClose={closeMerge} onNew={handleMergeToNewEntry} onAppend={() => setAppendOpen(true)} />
       <AppendToEntrySheet open={mergeNotes.length > 0 && appendOpen} notes={mergeNotes} text={mergeText} entries={entries} projectMap={projectMap}
         onClose={closeMerge} onBack={() => setAppendOpen(false)} onConfirm={handleAppendNotes} />
