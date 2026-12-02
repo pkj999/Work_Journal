@@ -259,7 +259,7 @@ const Upload = mkIcon('upload');
 =========================================================== */
 // 지금 보고 있는 화면이 최신 배포본인지 헷갈릴 때(캐시 문제 등) 설정 탭 맨 아래에서 확인하는 용도.
 // index.html/sw.js를 의미 있게 바꿀 때마다 이 값도 같이 올려주세요.
-const APP_VERSION = 'ver.52 · 2026.12.01';
+const APP_VERSION = 'ver.53 · 2026.12.02';
 const CONFIG_KEY = 'workjournal.ghconfig.v1';
 const THEME_KEY = 'workjournal.theme.v1';
 const PATH_ENTRIES = 'data/entries.json';
@@ -1279,7 +1279,7 @@ function DataExportPanel({ onExport, onExportExcel, onImportExcel, onImportJson,
         </button>
       </div>
       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-        엑셀은 표로 열어보기 좋고, JSON은 비상용 백업이에요. 사진은 둘 다 안 들어가요.
+        엑셀은 표로 열어보기 좋고, JSON은 비상용 백업이에요. 둘 다 기억할 것과 직접 만든 카테고리까지 들어가고, 사진은 안 들어가요.
       </p>
 
       <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
@@ -5547,6 +5547,8 @@ function App() {
       phrases,
       projects,
       projectGroups,
+      memos,
+      categories: customCategories,
       archives: archiveResults,
     };
   };
@@ -5626,6 +5628,12 @@ function App() {
       const todoRows = data.todos.map(t => ({
         완료: t.done ? 'Y' : '', 할일: t.text || '', 기한: t.due || '',
       }));
+      // 기억할 것 시트(최근 것부터)
+      const memoRows = (data.memos || []).slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map(m => ({
+        내용: m.text || '', 태그: (m.tags || []).join(', '), 만든날짜: m.createdAt ? dateKeyFromDate(new Date(m.createdAt)) : '',
+      }));
+      // 직접 만든 카테고리 시트
+      const categoryRows = (data.categories || []).map(c => ({ 카테고리: c.label || '', 색: c.color || '' }));
 
       const wb = XLSX.utils.book_new();
       const addSheet = (rows, name, widths) => {
@@ -5637,6 +5645,8 @@ function App() {
       addSheet(projectRows, '프로젝트', [24, 8, 12, 11, 11, 36, 30, 30, 8]);
       addSheet(noteRows, '빠른기록', [11, 8, 40, 6, 6, 14]);
       addSheet(todoRows, '할일', [6, 30, 11]);
+      addSheet(memoRows, '기억할것', [50, 20, 11]);
+      addSheet(categoryRows, '카테고리', [16, 10]);
 
       XLSX.writeFile(wb, `worklog-${todayStr()}.xlsx`);
       showToast('엑셀 파일을 내보냈어요.');
@@ -5770,7 +5780,7 @@ function App() {
     try {
       let data;
       try { data = JSON.parse(await file.text()); } catch (e) { throw new Error('JSON 파일을 읽지 못했어요. 이 앱에서 내보낸 백업 파일이 맞는지 확인해주세요.'); }
-      if (!data || typeof data !== 'object' || !(Array.isArray(data.entries) || Array.isArray(data.quickNotes) || Array.isArray(data.todos) || Array.isArray(data.projects))) {
+      if (!data || typeof data !== 'object' || !(Array.isArray(data.entries) || Array.isArray(data.quickNotes) || Array.isArray(data.todos) || Array.isArray(data.projects) || Array.isArray(data.memos) || Array.isArray(data.categories))) {
         throw new Error('이 앱에서 내보낸 백업 파일 형식이 아니에요.');
       }
 
@@ -5808,6 +5818,16 @@ function App() {
       const liveProjectIds = new Set([...projects.filter(x => !x.deleted).map(x => x.id), ...newProjects.map(x => x.id)]);
       const remapProjectId = pid => (pid && projectIdMap[pid]) || (pid && liveProjectIds.has(pid) ? pid : '');
 
+      // 카테고리(직접 만든 것) — 이름이 같은 게 없을 때만 추가. 일지보다 먼저 정해서, 그 카테고리를 쓴 일지가 '기타'로 바뀌지 않게 함
+      const knownCategoryIds = new Set(allCategories.map(c => c.id));
+      const newCategories = [];
+      (data.categories || []).forEach(c => {
+        const label = c && typeof c.label === 'string' ? c.label.trim() : '';
+        if (!label || knownCategoryIds.has(label)) return;
+        knownCategoryIds.add(label);
+        newCategories.push({ label, color: (c.color && /^#[0-9a-fA-F]{6}$/.test(c.color)) ? c.color : CUSTOM_CATEGORY_COLORS[newCategories.length % CUSTOM_CATEGORY_COLORS.length] });
+      });
+
       // 일지 — 보관 저장소 몫(data.archives)은 다른 저장소 것이라 건너뛰고, 활성 저장소 몫만 가져옴
       const existingEntryFp = new Set(entries.map(e => `${e.date}|${e.title}|${e.problem || ''}|${e.solution || ''}`));
       const existingEntryIds = new Set(entries.map(e => e.id));
@@ -5821,7 +5841,7 @@ function App() {
           ...e,
           id: reuseId(e.id, existingEntryIds),
           projectId: remapProjectId(e.projectId),
-          category: allCategories.some(c => c.id === e.category) ? e.category : '기타',
+          category: knownCategoryIds.has(e.category) ? e.category : '기타',
           importance: IMPORTANCE_LEVELS.some(l => l.id === e.importance) ? e.importance : '중',
           _repo: activeTag, _readonly: false,
         });
@@ -5851,13 +5871,26 @@ function App() {
         newTodos.push({ ...t, id: reuseId(t.id, existingTodoIds) });
       });
 
-      const total = newEntries.length + newNotes.length + newTodos.length + newProjects.length;
+      // 기억할 것 — 내용이 완전히 같은 게 있으면 건너뜀
+      const existingMemoFp = new Set(memos.map(m => (m.text || '').trim()));
+      const existingMemoIds = new Set(memos.map(m => m.id));
+      const newMemos = [];
+      (data.memos || []).forEach(m => {
+        const text = m && typeof m.text === 'string' ? m.text.trim() : '';
+        if (!text || existingMemoFp.has(text)) return;
+        existingMemoFp.add(text);
+        newMemos.push({ ...m, text, tags: Array.isArray(m.tags) ? m.tags : [], id: reuseId(m.id, existingMemoIds), createdAt: m.createdAt || Date.now(), updatedAt: m.updatedAt || m.createdAt || Date.now() });
+      });
+
+      const total = newEntries.length + newNotes.length + newTodos.length + newProjects.length + newMemos.length + newCategories.length;
       if (total === 0) {
         showToast('새로 추가할 항목이 없어요 (이미 다 있는 내용이에요).');
         return;
       }
-      if (!window.confirm(`프로젝트 ${newProjects.length}개, 업무일지 ${newEntries.length}건, 빠른 기록 ${newNotes.length}건, 할 일 ${newTodos.length}건을 새로 추가할까요?\n기존 기록은 전혀 바뀌지 않아요.`)) return;
+      const extra = [newMemos.length ? `기억할 것 ${newMemos.length}건` : '', newCategories.length ? `카테고리 ${newCategories.length}개` : ''].filter(Boolean);
+      if (!window.confirm(`프로젝트 ${newProjects.length}개, 업무일지 ${newEntries.length}건, 빠른 기록 ${newNotes.length}건, 할 일 ${newTodos.length}건${extra.map(x => ', ' + x).join('')}을 새로 추가할까요?\n기존 기록은 전혀 바뀌지 않아요.`)) return;
 
+      if (newCategories.length) await writeCategories(current => [...current, ...newCategories.filter(c => !current.some(x => x.label === c.label))], 'JSON 백업에서 카테고리 가져오기');
       if (newGroups.length) {
         const mg = await writeProjectGroups(current => [...current, ...newGroups], 'JSON 백업에서 프로젝트 분류 가져오기');
         setProjectGroups(mg);
@@ -5880,7 +5913,11 @@ function App() {
         const merged = await writeTodos(current => [...newTodos, ...current], 'JSON 백업에서 할 일 가져오기');
         setTodos(merged);
       }
-      showToast(`가져왔어요 (프로젝트 ${newProjects.length}개 · 일지 ${newEntries.length}건 · 빠른 기록 ${newNotes.length}건 · 할 일 ${newTodos.length}건).`);
+      if (newMemos.length) {
+        const merged = await writeMemos(current => [...newMemos, ...current], 'JSON 백업에서 기억할 것 가져오기');
+        setMemos(merged);
+      }
+      showToast(`가져왔어요 (프로젝트 ${newProjects.length}개 · 일지 ${newEntries.length}건 · 빠른 기록 ${newNotes.length}건 · 할 일 ${newTodos.length}건${extra.map(x => ' · ' + x).join('')}).`);
     } catch (err) {
       showToast('가져오기 실패: ' + err.message);
     } finally {
@@ -6278,6 +6315,22 @@ function App() {
   ], [customCategories]);
   const allCategoryMap = useMemo(() => Object.fromEntries(allCategories.map(c => [c.id, c])), [allCategories]);
 
+  // 카테고리 파일 쓰기(백업 가져오기용). 다른 기기에서 먼저 바뀌어 409가 나면 최신 내용을 다시 읽어서 한 번 더
+  const writeCategories = async (transformFn, message) => {
+    try {
+      const merged = transformFn(customCategories);
+      const newSha = await ghPutJSON(cfg, PATH_CATEGORIES, merged, customCategoriesSha, message);
+      setCustomCategories(merged); setCustomCategoriesSha(newSha);
+      return merged;
+    } catch (err) {
+      if (err.status !== 409) throw err;
+      const fresh = await ghGetJSON(cfg, PATH_CATEGORIES);
+      const merged = transformFn(Array.isArray(fresh.data) ? fresh.data : []);
+      const newSha = await ghPutJSON(cfg, PATH_CATEGORIES, merged, fresh.sha, message);
+      setCustomCategories(merged); setCustomCategoriesSha(newSha);
+      return merged;
+    }
+  };
   const handleAddCategory = async (label, color) => {
     const trimmed = label.trim();
     if (!trimmed) return;
