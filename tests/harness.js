@@ -116,6 +116,8 @@ async function launch(indexPath, seed, opts = {}) {
   await context.route('https://api.github.com/**', r => fake.handle(r));
   await context.route(/^https?:\/\/(?!127\.0\.0\.1).*/, r => { if (r.request().url().startsWith('https://api.github.com')) return r.fallback(); return r.abort(); });
   await context.addInitScript(({ cfg, theme }) => { try { localStorage.setItem('workjournal.ghconfig.v1', JSON.stringify(cfg)); localStorage.setItem('workjournal.theme.v1', theme); } catch (e) {} }, { cfg: cfgUse, theme: opts.theme || 'light' });
+  // 날짜에 따라 달라지는 화면(연말 정리 등)을 1년 내내 같은 결과로 확인하려고 브라우저의 현재 시각을 고정할 수 있게 함
+  if (opts.fixedTime) await context.clock.setFixedTime(new Date(opts.fixedTime));
   const page = await context.newPage();
   const dialogs = [];
   let dialogAnswer = true;
