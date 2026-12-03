@@ -263,7 +263,7 @@ const Upload = mkIcon('upload');
 =========================================================== */
 // 지금 보고 있는 화면이 최신 배포본인지 헷갈릴 때(캐시 문제 등) 설정 탭 맨 아래에서 확인하는 용도.
 // index.html/sw.js를 의미 있게 바꿀 때마다 이 값도 같이 올려주세요.
-const APP_VERSION = 'ver.54 · 2026.12.03';
+const APP_VERSION = 'ver.55 · 2026.12.03';
 const CONFIG_KEY = 'workjournal.ghconfig.v1';
 const THEME_KEY = 'workjournal.theme.v1';
 const PATH_ENTRIES = 'data/entries.json';
@@ -4817,31 +4817,61 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
   const resetFilters = () => { setQuery(''); setProjectFilter(''); setCategoryFilter(''); setImportanceFilter(''); setTagFilter(''); setFavoriteOnly(false); setMonthFilter(false); };
   // "필터" 버튼에 표시할 개수 — 검색어는 별도로 항상 보이는 칸이라 여기 안 셈
   const pillFilterCount = [projectFilter, categoryFilter, importanceFilter, tagFilter].filter(Boolean).length + (favoriteOnly ? 1 : 0) + (monthFilter ? 1 : 0);
-  // 상단 통계(전체 기록/이번 달/중요도별) 클릭 시 — 다른 필터는 다 지우고 그 조건 하나만 적용해서 목록 보기로 바로 이동
+  // 요약 안의 통계(전체 일지/이번 달/중요도별) 클릭 시 — 다른 필터는 다 지우고 그 조건 하나만 적용해서 목록 보기로 바로 이동
   const jumpToStat = setup => { resetFilters(); setup(); setView('list'); setShowTrash(false); };
 
-  return (
-    <div className="flex flex-col gap-4">
-      <StatsStrip entries={activeEntries} hasFilters={hasFilters} monthFilter={monthFilter} importanceFilter={importanceFilter}
-        onSelectAll={() => jumpToStat(() => {})}
-        onSelectMonth={() => jumpToStat(() => setMonthFilter(true))}
-        onSelectImportance={level => jumpToStat(() => setImportanceFilter(level))} />
-
-      {hasArchives && !archivesLoaded && (
+  // ---- 위쪽 줄들(배치: 보기 전환 → [목록일 때만] 검색·필터 → 도구 줄 → 요약·내용) ----
+  const renderViewSwitch = () => (
+      <div className="flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-1 w-fit max-w-full overflow-x-auto">
+        <button onClick={() => setView('list')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors ${view === 'list' ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'}`}>
+          <ListChecks size={13} /> 목록
+        </button>
+        <button onClick={() => setView('calendar')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors ${view === 'calendar' ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'}`}>
+          <Calendar size={13} /> 달력
+        </button>
+        <button onClick={() => setView('project')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors ${view === 'project' ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'}`}>
+          <FolderKanban size={13} /> 모아보기
+        </button>
+        <button onClick={() => setView('highlights')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors ${view === 'highlights' ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'}`}>
+          <Star size={13} /> 하이라이트
+        </button>
+      </div>
+  );
+  const countLabel = view === 'list' && hasFilters ? `${filtered.length}건 표시 중 (전체 ${activeEntries.length}건)` : `${activeEntries.length}건`;
+  const renderToolbar = () => (activeEntries.length > 0 || trashedEntries.length > 0 || showTrash) && (
+    <ToolbarRow left={showTrash ? `휴지통 ${trashedEntries.length}건` : (
+      <span className="inline-flex items-center gap-1 flex-wrap">
+        <span data-testid="entries-count">{countLabel}</span>
+        <span className="-my-2"><TextAction onClick={() => setShowSummary(v => !v)} aria-expanded={showSummary} className="font-sans">
+          요약 <ChevronDown size={12} className={showSummary ? 'rotate-180 transition-transform' : 'transition-transform'} />
+        </TextAction></span>
+      </span>
+    )}>
+      {/* [선택]은 목록 보기에서만 */}
+      {!sel.active && (showTrash ? trashedEntries.length > 0 : view === 'list' && filtered.length > 0) && <TextAction icon={ListChecks} onClick={sel.start}>선택</TextAction>}
+      <TextAction icon={showTrash ? ArrowLeft : TrashIcon} onClick={() => setShowTrash(v => !v)}>{showTrash ? '목록으로' : `휴지통${trashedEntries.length > 0 ? ` (${trashedEntries.length})` : ''}`}</TextAction>
+    </ToolbarRow>
+  );
+  const renderArchiveButton = () => hasArchives && !archivesLoaded && (
         <button onClick={onLoadArchives} disabled={archiveLoading}
           className="flex items-center justify-center gap-1.5 text-[12px] font-medium px-3 py-2 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 disabled:opacity-50 transition-all">
           {archiveLoading ? <LoaderCircle size={13} className="wj-spin" /> : <DatabaseIcon size={13} />}
           {archiveLoading ? '보관된 레포 불러오는 중…' : '보관된 레포의 지난 기록도 함께 보기'}
         </button>
-      )}
+  );
 
-      {(activeEntries.length > 0 || trashedEntries.length > 0 || showTrash) && (
-        <ToolbarRow left={showTrash ? `휴지통 ${trashedEntries.length}건` : `${activeEntries.length}건`}>
-          {/* [선택]은 목록 보기에서만 */}
-          {!sel.active && (showTrash ? trashedEntries.length > 0 : view === 'list' && filtered.length > 0) && <TextAction icon={ListChecks} onClick={sel.start}>선택</TextAction>}
-          <TextAction icon={showTrash ? ArrowLeft : TrashIcon} onClick={() => setShowTrash(v => !v)}>{showTrash ? '목록으로' : `휴지통${trashedEntries.length > 0 ? ` (${trashedEntries.length})` : ''}`}</TextAction>
-        </ToolbarRow>
-      )}
+  return (
+    <div className="flex flex-col gap-4">
+      {showTrash ? (
+        <React.Fragment>
+          {renderToolbar()}
+          {renderArchiveButton()}
+        </React.Fragment>
+      ) : renderViewSwitch()}
 
       {showTrash ? (
         trashedEntries.length === 0 ? (
@@ -4874,15 +4904,10 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
       ) : (
       <React.Fragment>
 
-      <div>
-        <button onClick={() => setShowSummary(v => !v)} className="inline-flex items-center gap-1 text-[12px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 active:scale-95 transition-transform">
-          <ChevronDown size={12} className={showSummary ? 'rotate-180 transition-transform' : 'transition-transform'} /> 주간·월간 요약
-        </button>
-        {showSummary && <div className="mt-2.5"><SummaryPanel entries={activeEntries} categories={categories} /></div>}
-      </div>
-
+      {view === 'list' && (
+      <React.Fragment>
       <div className="flex items-center gap-2">
-        <div className="relative flex-1 min-w-[180px]">
+        <div className="relative flex-1 min-w-0">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="업무명, 내용, 문제해결, 태그 검색…"
             className="w-full pl-9 pr-3 py-2 rounded-lg text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-slate-700 dark:text-slate-200 focus:border-slate-400 dark:focus:border-slate-500 transition-colors" />
@@ -4893,6 +4918,7 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
           } ${showFilterPanel ? 'bg-slate-100 dark:bg-slate-800' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'}`}>
           <SlidersHorizontal size={13} /> 필터{pillFilterCount > 0 ? ` ${pillFilterCount}` : ''}
         </button>
+        {hasFilters && <div className="shrink-0 -my-2 -mr-2"><TextAction icon={X} onClick={resetFilters}>필터 초기화</TextAction></div>}
       </div>
 
       {showFilterPanel && (
@@ -4905,8 +4931,26 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
             className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg text-xs font-medium border whitespace-nowrap transition-colors ${favoriteOnly ? 'border-[#E8A93B]/50 bg-[#E8A93B]/10 text-[#E8A93B]' : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'}`}>
             <Star size={13} fill={favoriteOnly ? '#E8A93B' : 'none'} /> 즐겨찾기
           </button>
+          <button onClick={() => setMonthFilter(v => !v)} aria-pressed={monthFilter}
+            className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg text-xs font-medium border whitespace-nowrap transition-colors ${monthFilter ? 'border-slate-900 dark:border-slate-100 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100' : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'}`}>
+            <Calendar size={13} /> 이번 달
+          </button>
         </div>
       )}
+      </React.Fragment>
+      )}
+
+      {renderToolbar()}
+      {showSummary && (
+        <div className="wj-enter space-y-2.5" data-testid="entries-summary">
+          <StatsStrip entries={activeEntries} hasFilters={hasFilters} monthFilter={monthFilter} importanceFilter={importanceFilter}
+            onSelectAll={() => jumpToStat(() => {})}
+            onSelectMonth={() => jumpToStat(() => setMonthFilter(true))}
+            onSelectImportance={level => jumpToStat(() => setImportanceFilter(level))} />
+          <SummaryPanel entries={activeEntries} categories={categories} />
+        </div>
+      )}
+      {renderArchiveButton()}
 
       {!sel.active && (
       <button onClick={onOpenNew} title="새 일지 작성" aria-label="새 일지 작성"
@@ -4915,25 +4959,6 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
         <Plus size={22} strokeWidth={2.5} />
       </button>
       )}
-
-      <div className="flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-1 w-fit max-w-full overflow-x-auto">
-        <button onClick={() => setView('list')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors ${view === 'list' ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'}`}>
-          <ListChecks size={13} /> 목록
-        </button>
-        <button onClick={() => setView('calendar')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors ${view === 'calendar' ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'}`}>
-          <Calendar size={13} /> 달력
-        </button>
-        <button onClick={() => setView('project')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors ${view === 'project' ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'}`}>
-          <FolderKanban size={13} /> 모아보기
-        </button>
-        <button onClick={() => setView('highlights')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors ${view === 'highlights' ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'}`}>
-          <Star size={13} /> 하이라이트
-        </button>
-      </div>
 
       {view === 'calendar' ? (
         <React.Fragment>
@@ -5140,13 +5165,6 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
         </React.Fragment>
       ) : (
       <React.Fragment>
-      {activeEntries.length > 0 && (
-        <div className="flex items-center justify-between px-0.5 -mt-1">
-          <span className="text-[12px] text-slate-500 dark:text-slate-400 font-mono">{filtered.length}건 표시 중 {hasFilters && `(전체 ${activeEntries.length}건)`}</span>
-          {hasFilters && <div className="-my-2 -mr-2"><TextAction icon={X} onClick={resetFilters}>필터 초기화</TextAction></div>}
-        </div>
-      )}
-
       {filtered.length === 0 ? (
         <div className="wj-enter flex flex-col items-center justify-center text-center py-16 px-6">
           <Inbox size={22} className="text-slate-500 dark:text-slate-400 mb-3" />

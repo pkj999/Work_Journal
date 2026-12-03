@@ -8,7 +8,7 @@ const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, settle } = req
     await gotoEntries(page);
     assert.strictEqual(await page.locator('text=프로젝트A').count(), 1);
     assert.strictEqual(await page.locator('text=삭제된일지').count(), 0);
-    assert.ok(await page.locator('text=4건 표시 중').count() >= 1);
+    assert.strictEqual((await page.getByTestId('entries-count').innerText()).trim(), '4건');
   });
 
   await test('검색: 개요에만 있는 단어로 찾을 수 있음(이전 버그 회귀)', async ({ page }) => {
