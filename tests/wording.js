@@ -139,6 +139,8 @@ const attrText = page => page.evaluate(() => [...document.querySelectorAll('[ari
 
   await test('업무일지 통계 이름은 "전체 일지"("전체 기록" 아님)', async ({ page }) => {
     await gotoEntries(page);
+    await page.getByRole('button', { name: /^요약/ }).click(); // 통계는 접힌 요약 안에 있음
+    await page.waitForTimeout(300);
     const t = await bodyText(page);
     assert.ok(t.includes('전체 일지') && !t.includes('전체 기록'));
   });

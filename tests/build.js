@@ -165,7 +165,7 @@ const richSeed = () => {
         await tab('할 일');
         await click('할 일 수정', page.locator('[aria-label*="수정"]')); await closeAll();
         await tab('업무일지');
-        await click('주간·월간 요약', page.getByText('주간·월간 요약'));
+        await click('요약', page.getByRole('button', { name: /^요약/ }));
         await click('필터', page.getByRole('button', { name: '필터' }));
         await click('일지 선택 모드', page.getByRole('button', { name: '선택', exact: true }));
         await click('선택 모드 카드 고르기', page.getByTestId('timeline-card').or(page.locator('article')));

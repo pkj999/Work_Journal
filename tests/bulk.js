@@ -57,7 +57,7 @@ const selectedText = async page => (await bar(page).locator('[aria-live]').inner
     assert.deepStrictEqual(saved.filter(e => e.deleted).map(e => e.id).sort(), ['e1', 'e3', 'e5']);
     assert.strictEqual(fake.puts.length, 1, '한 번의 저장이어야 함');
     assert.strictEqual(await bar(page).count(), 0, '선택 모드가 끝나야 함');
-    assert.ok(await page.locator('text=2건 표시 중').count() >= 1);
+    assert.strictEqual((await page.getByTestId('entries-count').innerText()).trim(), '2건');
     assert.ok(await page.locator('text=일지 2건을 휴지통으로 이동했어요').count() >= 1);
   });
 
