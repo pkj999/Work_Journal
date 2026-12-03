@@ -6,7 +6,7 @@ const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, goTab, settle,
 const now = Date.now(), day = 86400000;
 const iso = d => new Date(d).toISOString().slice(0, 10);
 const ISO_RE = /\b(19|20)\d\d-\d\d-\d\d\b/;
-const html = fs.readFileSync(process.env.INDEX || path.join(__dirname, '..', 'index.html'), 'utf8').split('\n');
+const html = fs.readFileSync(process.env.INDEX || path.join(__dirname, '..', 'src', 'index.html'), 'utf8').split('\n');
 // 코드 주석을 뺀 "화면에 나가는 코드" 줄만 검사
 const codeLines = html.map((l, i) => [i + 1, l]).filter(([n, l]) => n > 200 && !/^\s*(\/\/|\/\*|\*)/.test(l));
 

@@ -1,0 +1,14 @@
+{
+  "name": "work-journal-build",
+  "private": true,
+  "description": "src/index.html(원본)을 미리 변환해서 배포용 index.html을 만드는 빌드 도구",
+  "scripts": {
+    "build": "node build.js",
+    "check": "node build.js --check"
+  },
+  "dependencies": {
+    "@babel/standalone": "7.24.7",
+    "postcss": "8.4.49",
+    "tailwindcss": "3.4.17"
+  }
+}

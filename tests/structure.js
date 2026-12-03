@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { test, summary, assert, gotoEntries, gotoQuick, gotoTodos, goTab, settle, seed, gotoMemos } = require('./lib');
 
-const src = fs.readFileSync(process.env.INDEX || path.join(__dirname, '..', 'index.html'), 'utf8').split('\n');
+const src = fs.readFileSync(process.env.INDEX || path.join(__dirname, '..', 'src', 'index.html'), 'utf8').split('\n');
 const funcs = src.map((l, i) => { const m = l.match(/^function (\w+)\(/); return m ? [i, m[1]] : null; }).filter(Boolean);
 const ownerOf = i => { let o = '(top)'; for (const [j, n] of funcs) { if (j <= i) o = n; else break; } return o; };
 // 주석 줄과 헤더 설명(200줄 이전)은 제외
