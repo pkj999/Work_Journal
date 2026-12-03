@@ -1,18 +1,23 @@
 # 업무일지 (Work Journal)
 
-빌드 도구 없이 브라우저에서 바로 Babel로 변환되는 단일 HTML 파일 앱입니다.
-데이터는 파일 안이 아니라 사용자의 GitHub 비공개 저장소에 JSON으로 저장되고,
-`index.html`은 그 저장소를 읽고 쓰는 화면일 뿐입니다. 구조 지도는 `index.html` 상단 주석 참고.
+단일 HTML 파일 앱입니다. 데이터는 파일 안이 아니라 사용자의 GitHub 비공개 저장소에 JSON으로 저장되고,
+앱은 그 저장소를 읽고 쓰는 화면일 뿐입니다. 구조 지도는 `src/index.html` 상단 주석 참고.
+
+- **원본은 `src/index.html`**(JSX, Babel·Tailwind CDN 방식 — 그대로 열어도 동작). 코드는 항상 여기를 고친다.
+- **루트 `index.html`은 자동 생성된 배포본**: `cd tools && npm install && npm run build`로 만든다(직접 고치지 않음).
+  JSX를 미리 변환하고 실제로 쓰는 Tailwind 클래스만 담은 스타일을 넣어서, 앱을 열 때마다 드는 변환 시간(폰에서 수 초)을 없앰.
+  원본을 고쳤으면 반드시 빌드해서 두 파일을 같이 커밋한다(`npm run check`로 맞는지 확인, 테스트도 시작 전에 확인함).
+- 클래스 이름은 `'bg-' + color`처럼 이어 붙이지 말고 전체를 글자 그대로 쓴다(빌드가 원본 글자에서 클래스를 찾음).
 
 ## 작업 지침
 
-- `index.html`을 수정할 때마다, 수정이 끝난 뒤 **최신 `index.html` 내용을 Artifact로 발행**해서
+- 앱을 수정할 때마다, 빌드까지 끝낸 뒤 **최신 루트 `index.html`(빌드 결과)을 Artifact로 발행**해서
   사용자가 Claude 안에서 바로 열어보고 이어서 수정할 수 있게 할 것. 파일 경로만 알려주고 끝내지 않는다.
-- `index.html`/`sw.js`를 의미 있게 바꾸면 `index.html`의 `APP_VERSION`(날짜는 `2026.10.02` 형식)과 `sw.js`의 `CACHE_NAME` 버전도 같이 올린다(기존 관례).
-- 아이콘 파일(`icon-*.png`)을 바꿀 때는 반드시 `index.html`의 아이콘 `<link>` 태그들과 `manifest.json`의 각 `src`,
+- `src/index.html`/`sw.js`를 의미 있게 바꾸면 `src/index.html`의 `APP_VERSION`(날짜는 `2026.10.02` 형식)과 `sw.js`의 `CACHE_NAME` 버전도 같이 올린다(기존 관례).
+- 아이콘 파일(`icon-*.png`)을 바꿀 때는 반드시 `src/index.html`의 아이콘 `<link>` 태그들과 `manifest.json`의 각 `src`,
   `sw.js`의 `APP_SHELL` 안 아이콘 경로에 붙은 `?v=` 쿼리스트링도 같이 올린다. 파일명이 그대로면 iOS Safari 등이
   URL 기준으로 아이콘을 캐싱해서, 내용만 바꾸고 URL을 안 바꾸면 캐시를 지워도 옛날 아이콘이 계속 나온다.
-- `index.html`의 동작을 바꾸면 병합 전에 **`tests/`의 회귀 테스트를 돌린다**(`cd tests && npm install && npm test`, 약 5~6분).
+- 앱 동작을 바꾸면 병합 전에 **`tests/`의 회귀 테스트를 돌린다**(`cd tools && npm install && npm run build` 후 `cd tests && npm install && npm test`, 약 7~8분).
   실제 앱을 브라우저로 띄워서 확인하는 테스트라, 한 기능을 고치다 다른 기능이 깨지는 걸 잡아줌. 새 기능이나 버그 수정엔
   그에 맞는 테스트도 같이 추가한다(서버 오류·충돌·연타·화면 전환 같은 엣지 케이스 포함). 자세한 건 `tests/README.md`.
   (이 세션 환경은 CDN이 막혀 있지만 npm은 되기 때문에, 테스트는 CDN 대신 npm 로컬 파일로 돌아가게 만들어 둠)

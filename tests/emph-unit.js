@@ -4,7 +4,7 @@ const path = require('path');
 const assert = require('assert');
 const vm = require('vm');
 
-const html = fs.readFileSync(process.env.INDEX || path.join(__dirname, '..', 'index.html'), 'utf8');
+const html = fs.readFileSync(process.env.INDEX || path.join(__dirname, '..', 'src', 'index.html'), 'utf8');
 const a = html.indexOf('const EMPH_RE');
 const b = html.indexOf('// 입력칸 위의 [강조] 버튼 동작');
 if (a < 0 || b < 0 || b < a) throw new Error('index.html에서 강조 로직 구간을 찾지 못했음(주석 경계가 바뀌었나?)');
