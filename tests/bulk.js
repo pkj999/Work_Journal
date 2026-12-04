@@ -111,18 +111,16 @@ const selectedText = async page => (await bar(page).locator('[aria-live]').inner
     assert.strictEqual(await bar(page).count(), 0);
   });
 
-  await test('중요도 일괄 변경 + 이미 모두 같은 값이면 저장하지 않고 안내(선택 유지)', async ({ page, fake }) => {
+  await test('카테고리 일괄 변경: 이미 모두 같은 값이면 저장하지 않고 안내(선택 유지), 중요도 변경은 없음', async ({ page, fake }) => {
     await gotoEntries(page);
     await startSelect(page);
-    await pickByLabel(page, '프로젝트A 선택').click(); // 상
-    await bar(page).locator('select[aria-label="중요도 변경"]').selectOption('상');
+    assert.strictEqual(await bar(page).locator('select[aria-label="중요도 변경"]').count(), 0, '중요도 일괄 변경은 없어짐(즐겨찾기로 일원화)');
+    await pickByLabel(page, '프로젝트A 선택').click(); // 개발
+    await bar(page).locator('select[aria-label="카테고리 변경"]').selectOption('개발');
     await settle(page);
     assert.strictEqual(fake.puts.length, 0, '변화가 없으면 저장하지 않아야 함');
-    assert.ok(await page.locator('text=이미 모두 같은 중요도').count() >= 1);
+    assert.ok(await page.locator('text=이미 모두 같은 카테고리').count() >= 1);
     assert.strictEqual(await selectedText(page), '1개 선택됨');
-    await bar(page).locator('select[aria-label="중요도 변경"]').selectOption('하');
-    await settle(page);
-    assert.strictEqual(fake.get('data/entries.json').find(e => e.id === 'e1').importance, '하');
   });
 
   await test('검색으로 좁힌 상태의 "전체 선택"은 보이는 항목만 — 삭제도 그것만', async ({ page, fake }) => {
