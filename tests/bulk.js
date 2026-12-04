@@ -520,9 +520,9 @@ const selectedText = async page => (await bar(page).locator('[aria-live]').inner
     assert.strictEqual(await checks(page).count(), 2);
   });
 
-  await test('할 일 탭에는 할 일만 있음(기억할 것은 업무일지 > 모아보기 > 기타 폴더로 옮김)', async ({ page }) => {
+  await test('할 일 탭에는 할 일만 있음(기억할 것은 헤더의 [기억할 것] 창)', async ({ page }) => {
     await gotoTodos(page);
-    assert.strictEqual(await page.getByRole('button', { name: /기억할 것/ }).count(), 0);
+    assert.strictEqual(await page.locator('button').filter({ hasText: /기억할 것/ }).count(), 0);
     await startSelect(page);
     assert.strictEqual(await bar(page).count(), 1);
   });

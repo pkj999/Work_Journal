@@ -48,6 +48,7 @@ const tooSmall = (list, min = 40) => list.filter(b => b.w < min || b.h < min);
     assert.ok(l.length >= 2); assert.deepStrictEqual(tooSmall(l), [], JSON.stringify(tooSmall(l)));
     l = await sizes(page, '[aria-label="새로고침"], [aria-label$="모드로 전환"]');
     assert.ok(l.length === 2); assert.deepStrictEqual(tooSmall(l), [], JSON.stringify(tooSmall(l)));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); // 기억할 것 창 닫기
     await gotoEntries(page);
     await page.getByRole('button', { name: /휴지통/ }).first().click();
     await page.waitForTimeout(300);

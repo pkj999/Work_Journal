@@ -32,7 +32,7 @@ const gotoEntries = page => goTab(page, '업무일지');
 const gotoQuick = page => goTab(page, '빠른 기록');
 const gotoTodos = page => goTab(page, '할 일');
 const settle = page => page.waitForTimeout(700);
-// 기억할 것: 업무일지 탭 > 모아보기 > 기타 폴더
-const gotoMemos = async page => { await gotoEntries(page); await page.getByRole('button', { name: '모아보기' }).click(); await page.waitForTimeout(300); await page.getByTestId('archive-folder').filter({ hasText: '기억할 것' }).click(); await page.waitForTimeout(300); };
+// 기억할 것: 헤더의 [기억할 것] 버튼 → 창(ver.60)
+const gotoMemos = async page => { await page.locator('header').getByRole('button', { name: '기억할 것', exact: true }).click(); await page.waitForTimeout(300); };
 
 module.exports = { test, summary, assert, goTab, gotoEntries, gotoQuick, gotoTodos, gotoMemos, settle, seed };

@@ -6,11 +6,11 @@ const headerBtns = page => page.locator('header button');
 (async () => {
   console.log('\n[스티커 창 제거]');
 
-  await test('PC 넓은 화면: 헤더에 스티커 버튼이 없고 [통합 검색][새로고침][다크 모드] 세 개만, 새 창을 열지 않음', async ({ page }) => {
+  await test('PC 넓은 화면: 헤더에 스티커 버튼이 없고 [통합 검색][기억할 것][새로고침][다크 모드]만, 새 창을 열지 않음', async ({ page }) => {
     await page.evaluate(() => { window.__opened = 0; window.open = () => { window.__opened++; return null; }; });
     assert.strictEqual(await page.locator('[aria-label*="스티커"]').count(), 0);
     const names = await headerBtns(page).evaluateAll(els => els.map(e => e.getAttribute('aria-label')));
-    assert.deepStrictEqual(names, ['통합 검색', '새로고침', '다크 모드로 전환'], names.join(','));
+    assert.deepStrictEqual(names, ['통합 검색', '기억할 것', '새로고침', '다크 모드로 전환'], names.join(','));
     assert.ok(!/스티커/.test(await page.locator('body').innerText()));
     assert.strictEqual(await page.evaluate(() => window.__opened), 0);
   }, { viewport: { width: 1440, height: 900 } });
@@ -35,7 +35,7 @@ const headerBtns = page => page.locator('header button');
   for (const theme of ['light', 'dark']) {
     await test(`폰 390px(${theme}): 헤더 버튼 40px 이상·겹치지 않음, 가로 넘침 없음`, async ({ page }) => {
       const boxes = await headerBtns(page).evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: r.x, w: r.width, h: r.height }; }));
-      assert.strictEqual(boxes.length, 3);
+      assert.strictEqual(boxes.length, 4);
       boxes.forEach(b => assert.ok(b.h >= 40 && b.w >= 40, JSON.stringify(b)));
       for (let i = 1; i < boxes.length; i++) assert.ok(boxes[i].x >= boxes[i - 1].x + boxes[i - 1].w - 0.5, '겹침');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
