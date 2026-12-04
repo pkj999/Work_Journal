@@ -181,6 +181,7 @@ const ICON_PATHS = {
   'file-spreadsheet': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
   circle: '<circle cx="12" cy="12" r="10"/>',
+  'circle-help': '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
   bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
@@ -257,13 +258,14 @@ const DatabaseIcon = mkIcon('database');
 const FileSpreadsheet = mkIcon('file-spreadsheet');
 const Upload = mkIcon('upload');
 const BookmarkIcon = mkIcon('bookmark');
+const HelpIcon = mkIcon('circle-help');
 
 /* ===========================================================
    상수
 =========================================================== */
 // 지금 보고 있는 화면이 최신 배포본인지 헷갈릴 때(캐시 문제 등) 설정 탭 맨 아래에서 확인하는 용도.
 // index.html/sw.js를 의미 있게 바꿀 때마다 이 값도 같이 올려주세요.
-const APP_VERSION = 'ver.61 · 2026.12.04';
+const APP_VERSION = 'ver.62 · 2026.12.04';
 const CONFIG_KEY = 'workjournal.ghconfig.v1';
 const THEME_KEY = 'workjournal.theme.v1';
 const PATH_ENTRIES = 'data/entries.json';
@@ -4177,6 +4179,105 @@ function MemoSheet({ open, onClose, memos, onAdd, onEdit, onDelete }) {
 }
 
 /* ===========================================================
+   도움말 — 설정 맨 아래 [이렇게 쓰면 좋아요] 버튼으로 엶(ver.62).
+   기능 설명이 아니라 "어떻게 쓰면 좋은지" 위주. 주제별로 접었다 폄(처음엔 첫 주제만 펼침).
+   용어는 docs/DESIGN_RULES.md 용어집을 따름. 기능이 바뀌면 여기 문구도 같이 고칠 것.
+=========================================================== */
+const HELP_SECTIONS = [
+  { id: 'flow', title: '하루 흐름: 적고 → 정리하고 → 다시 보기', items: [
+    '일하는 중에는 [빠른 기록]에 생각나는 대로 한 줄씩 적어요. 다듬지 않아도 돼요. 사진도 바로 붙일 수 있어요.',
+    '하루 끝(바쁘면 주 1회)에 빠른 기록을 눌러 [일지로 정리하기]를 하면 그 글이 일지 작성 창에 미리 들어가요.',
+    '같은 일에 대한 빠른 기록이 여러 건이면 [선택]으로 고른 뒤 [일지로 합치기]를 하세요. 시간 순서대로 이어 붙여 새 일지를 만들거나, 이미 있는 일지 내용 뒤에 덧붙여요.',
+    '정리한 빠른 기록은 지워지지 않고 \'정리됨\'으로 접혀요. 아직 정리 안 한 것만 위에 남아서 할 일 목록처럼 쓸 수 있어요.',
+    '자주 적는 말(예: "회의 참석")은 설정의 [자주 쓰는 문구]에 넣어 두세요. 빠른 기록 입력창 위에 칩으로 떠서 한 번에 넣을 수 있어요.',
+  ] },
+  { id: 'entry', title: '일지 잘 쓰는 법', items: [
+    '업무명은 그날 한 일의 제목이에요(예: "3호기 진동 원인 확인"). 나중에 목록에서 이 이름으로 알아봐요.',
+    '[주요 성과 및 한 일]은 짧게 한 줄씩, [내용]에는 배경이나 경위를 적어요. 주간보고에 거의 그대로 옮길 수 있게 써 두면 편해요.',
+    '문제가 있었던 날은 [더보기]를 펼쳐 문제·해결·배운 점을 남기세요. 같은 문제가 다시 생겼을 때 검색으로 찾게 되는 가장 값진 기록이에요.',
+    '꼭 다시 봐야 할 구절은 글자를 고르고 [강조](PC는 Ctrl+B)를 누르세요. 카드에서 굵게 밑줄로 보여요.',
+    '사내망 폴더는 [더보기]의 자료 경로에 붙여 두세요. 카드의 복사 버튼으로 복사해서 탐색기 주소창에 붙여넣으면 바로 열려요.',
+    '쓰다가 창을 닫아도 내용은 임시저장돼요. 다시 열면 이어서 쓸지 물어봐요.',
+  ] },
+  { id: 'group', title: '묶고 찾기: 프로젝트 · 태그 · 카테고리', items: [
+    '여러 날 이어지는 업무는 [프로젝트]로 만들어 일지마다 골라 주세요. 모아보기에서 프로젝트를 누르면 그동안의 기록이 날짜순으로 이어져 보여요.',
+    '프로젝트에는 목적·마감을 적어 두세요. 마감이 다가오거나 지나면 색으로 알려 줘요.',
+    '끝난 프로젝트는 상태를 [완료](그만둔 건 [폐기])로 바꾸고 결과를 한 줄 남기세요. 모아보기의 \'지난 프로젝트\' 폴더(연도별)로 옮겨져 목록이 가벼워지고, 필요하면 분류로 묶을 수 있어요.',
+    '태그는 프로젝트를 넘나드는 주제(제품·설비·공정 등)에 붙여요. 모아보기에서 태그를 고르면 여러 프로젝트에 흩어진 같은 주제의 기록을 한 번에 볼 수 있어요.',
+    '카테고리는 일지의 종류(사내issue·개발 등)예요. 굳이 고르지 않아도 \'기타\'로 저장되고, 요약 통계에 쓰여요.',
+  ] },
+  { id: 'review', title: '다시 보기: 즐겨찾기 · 하이라이트 · 요약 · 검색', items: [
+    '나중에 다시 볼 일지는 카드의 별(즐겨찾기)을 누르세요. [하이라이트] 보기에 모여요.',
+    '[달력] 보기는 날짜별로, [요약 ▾]은 이번 주·이번 달 통계를 보여줘요. 주간·월간 보고를 쓸 때 펼쳐 보세요.',
+    '헤더의 돋보기(PC는 / 키나 Ctrl+K)는 기억할 것·프로젝트·일지·빠른 기록을 한 번에 찾아요. 여러 단어를 띄어 쓰면 모두 들어간 것만 나와요.',
+    '업무일지 탭의 검색칸과 [필터]는 일지 목록만 좁혀 볼 때 써요.',
+  ] },
+  { id: 'memo', title: '기억할 것 · 할 일', items: [
+    '완료라는 개념이 없는 "늘 참고하는 내용"은 헤더의 책갈피 버튼(기억할 것)에 넣으세요. 결재선, 담당자 연락처, 설비 설정값 같은 것들이요.',
+    '기억할 것에 태그를 붙여 두면 창 안의 검색이나 통합 검색으로 금방 찾아요.',
+    '해야 할 일은 [할 일] 탭에 넣고, 기한을 정하면 지난 것·오늘 마감이 탭 맨 위에 표시돼요. 기한이 있는 할 일은 캘린더 버튼으로 휴대폰·PC 달력에 넣을 수 있어요.',
+  ] },
+  { id: 'safe', title: '실수해도 괜찮아요', items: [
+    '지운 일지와 빠른 기록은 휴지통으로 가요. 휴지통에서 되살리거나, 정말 필요 없을 때만 영구 삭제하세요.',
+    '할 일·기억할 것은 지우면 잠깐 [실행취소]가 떠요.',
+    'PC와 폰에서 번갈아 써도 돼요. 다른 기기에서 먼저 바뀐 내용이 있으면 합쳐서 저장해요. 다른 기기에서 쓴 게 안 보이면 헤더의 새로고침을 누르세요.',
+    '오프라인일 때는 마지막으로 받아 둔 내용을 보여줘요. 이때 바꾼 내용은 저장되지 않을 수 있으니 연결된 뒤에 다시 확인하세요.',
+  ] },
+  { id: 'data', title: '데이터 지키기 · 폰에서 앱처럼 쓰기', items: [
+    '모든 기록은 내 GitHub 비공개 저장소에 저장돼요. 이 앱은 그 저장소를 읽고 쓰는 화면일 뿐이에요.',
+    '한 달에 한 번쯤 [데이터 관리]에서 JSON 백업을 받아 두세요(사진은 빠져요). 엑셀은 표로 열어 보거나 보고서에 옮길 때 좋아요.',
+    'GitHub 토큰은 만료일이 있어요. 만료가 가까워지면 화면 위에 알려 주니, 그때 [계정 연결]에서 새 토큰으로 바꾸세요.',
+    '12월~1월에는 모아보기 맨 위에 연말 정리 알림이 떠요. 한 해 동안 쌓인 진행중·보류 프로젝트를 이때 한 번에 정리하세요.',
+    '폰에서는 브라우저 메뉴의 \'홈 화면에 추가\'를 쓰면 앱처럼 바로 열 수 있어요.',
+  ] },
+];
+
+function HelpSheet({ open, onClose }) {
+  useBackButtonClose(open, onClose);
+  const [openIds, setOpenIds] = useState(() => new Set([HELP_SECTIONS[0].id]));
+  useEffect(() => { if (open) setOpenIds(new Set([HELP_SECTIONS[0].id])); }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = e => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  const toggle = id => setOpenIds(cur => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  return (
+    <div className="fixed inset-0 z-[70] flex items-start justify-center p-4 overflow-y-auto" role="dialog" aria-label="이렇게 쓰면 좋아요" data-testid="help-sheet">
+      <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative wj-modal-pop w-full max-w-2xl mt-6 sm:mt-14 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-3.5">
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <span className="flex items-center gap-2 text-[15px] font-semibold text-slate-800 dark:text-slate-100"><HelpIcon size={16} className="text-[#45C4B0]" /> 이렇게 쓰면 좋아요</span>
+          <IconButton label="도움말 닫기" onClick={onClose} className="-mr-1.5"><X size={16} /></IconButton>
+        </div>
+        <p className="text-[12px] text-slate-500 dark:text-slate-400 leading-relaxed mb-2">기능을 어떻게 쓰면 좋은지 주제별로 모았어요. 궁금한 주제를 눌러 펼쳐 보세요.</p>
+        <div className="max-h-[75vh] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+          {HELP_SECTIONS.map(sec => {
+            const isOpen = openIds.has(sec.id);
+            return (
+              <div key={sec.id} data-testid="help-section">
+                <button type="button" onClick={() => toggle(sec.id)} aria-expanded={isOpen}
+                  className="w-full min-h-10 flex items-center gap-1.5 py-2 text-left text-[13px] font-semibold text-slate-700 dark:text-slate-200">
+                  <ChevronDown size={14} className={isOpen ? 'shrink-0 transition-transform' : 'shrink-0 -rotate-90 transition-transform'} />
+                  {sec.title}
+                </button>
+                {isOpen && (
+                  <ul className="pb-3 pl-5 space-y-1.5 list-disc marker:text-slate-500">
+                    {sec.items.map((t, i) => <li key={i} className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">{t}</li>)}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ===========================================================
    통합 검색 — 헤더의 돋보기(또는 / 키)로 어느 탭에서든 열림.
    기억할 것을 맨 위에(내용을 그 자리에서 다 보여줌), 그다음 프로젝트·일지·빠른 기록. 여러 단어는 모두 들어간 것만.
 =========================================================== */
@@ -5137,6 +5238,8 @@ function App() {
   const [memoOpen, setMemoOpen] = useState(false); // 헤더의 [기억할 것] 창
   const closeMemoSheet = useCallback(() => setMemoOpen(false), []);
   const [settingsAdvancedOpen, setSettingsAdvancedOpen] = useState(false); // 설정 > 고급 펼침
+  const [helpOpen, setHelpOpen] = useState(false); // 설정 > 이렇게 쓰면 좋아요(도움말 창)
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
   const [yearEndStore, setYearEndStore] = useState(() => readYearEnd()); // { year, dismissed, kept: [프로젝트 id] } — 이 기기에만 저장
   const [yearEndOpen, setYearEndOpen] = useState(false);
   const [yearEndSnapshot, setYearEndSnapshot] = useState([]); // 정리 창을 열 때의 목록(완료해도 창 안에서는 그대로 보이며 되돌릴 수 있게) [{ id, status }]
@@ -6943,6 +7046,17 @@ function App() {
                 <PhraseManager phrases={phrases} onAdd={handleAddPhrase} onDelete={handleDeletePhrase} />
               </div>
 
+              {/* 도움말: 앱을 어떻게 쓰면 좋은지(창은 App 맨 아래 HelpSheet) */}
+              <button type="button" onClick={() => setHelpOpen(true)} data-testid="settings-help"
+                className="w-full min-h-10 flex items-center gap-2 px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 text-left hover:border-slate-300 dark:hover:border-slate-700 active:scale-[0.99] transition-transform">
+                <HelpIcon size={16} className="text-[#45C4B0] shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-semibold text-slate-700 dark:text-slate-200">이렇게 쓰면 좋아요</span>
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400">빠른 기록 → 일지 정리, 프로젝트·태그, 검색, 백업까지</span>
+                </span>
+                <ArrowRight size={14} className="ml-auto shrink-0 text-slate-500 dark:text-slate-400" />
+              </button>
+
               {/* 고급: 자주 안 쓰는 것(엑셀 가져오기·저장소 사용량·저장소 교체)은 접어 둠. 열 때만 그려서 사용량 조회도 그때만 함 */}
               <div className="space-y-2.5">
                 <button type="button" onClick={() => setSettingsAdvancedOpen(v => !v)} aria-expanded={settingsAdvancedOpen} data-testid="settings-advanced"
@@ -6991,6 +7105,7 @@ function App() {
         onKeep={id => saveYearEnd({ kept: [...(yearEndCur.kept || []).filter(x => x !== id), id] })}
         onUnkeep={id => saveYearEnd({ kept: (yearEndCur.kept || []).filter(x => x !== id) })}
         onResult={(id, result) => handleUpdateProject(id, { result })} />
+      <HelpSheet open={helpOpen} onClose={closeHelp} />
       <MemoSheet open={memoOpen} onClose={closeMemoSheet} memos={visibleMemos} onAdd={handleAddMemo} onEdit={handleEditMemo} onDelete={handleDeleteMemo} />
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} memos={visibleMemos} projectList={buildProjectList(projects, displayEntries)} groupMap={searchGroupMap}
         entries={displayEntries} notes={displayNotes}
