@@ -263,7 +263,7 @@ const Upload = mkIcon('upload');
 =========================================================== */
 // 지금 보고 있는 화면이 최신 배포본인지 헷갈릴 때(캐시 문제 등) 설정 탭 맨 아래에서 확인하는 용도.
 // index.html/sw.js를 의미 있게 바꿀 때마다 이 값도 같이 올려주세요.
-const APP_VERSION = 'ver.57 · 2026.12.04';
+const APP_VERSION = 'ver.58 · 2026.12.04';
 const CONFIG_KEY = 'workjournal.ghconfig.v1';
 const THEME_KEY = 'workjournal.theme.v1';
 const PATH_ENTRIES = 'data/entries.json';
@@ -1262,8 +1262,7 @@ function RepoUsagePanel({ cfg }) {
   );
 }
 
-function DataExportPanel({ onExport, onExportExcel, onImportExcel, onImportJson, exporting, importing }) {
-  const fileInputRef = useRef(null);
+function DataExportPanel({ onExport, onExportExcel, onImportJson, exporting, importing }) {
   const jsonFileInputRef = useRef(null);
   return (
     <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
@@ -1287,19 +1286,6 @@ function DataExportPanel({ onExport, onExportExcel, onImportExcel, onImportJson,
       </p>
 
       <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
-        <input ref={fileInputRef} type="file" accept=".xlsx" className="hidden"
-          onChange={e => { const f = e.target.files && e.target.files[0]; if (f) onImportExcel(f); e.target.value = ''; }} />
-        <button onClick={() => fileInputRef.current && fileInputRef.current.click()} disabled={exporting || importing}
-          className="w-full inline-flex items-center justify-center gap-1.5 text-[12px] font-medium px-2.5 py-1.5 rounded-md border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 disabled:opacity-50 transition-all">
-          {importing ? <LoaderCircle size={12} className="wj-spin" /> : <Upload size={12} />}
-          {importing ? '가져오는 중…' : '엑셀 파일에서 가져오기'}
-        </button>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-          새 항목만 추가돼요. 사진은 안 들어와요.
-        </p>
-      </div>
-
-      <div className="border-t border-slate-100 dark:border-slate-800 mt-3 pt-3">
         <input ref={jsonFileInputRef} type="file" accept=".json" className="hidden"
           onChange={e => { const f = e.target.files && e.target.files[0]; if (f) onImportJson(f); e.target.value = ''; }} />
         <button onClick={() => jsonFileInputRef.current && jsonFileInputRef.current.click()} disabled={exporting || importing}
@@ -1311,6 +1297,28 @@ function DataExportPanel({ onExport, onExportExcel, onImportExcel, onImportJson,
           새 항목만 추가돼요. 즐겨찾기·태그·연결관계까지 복원되고, 같은 저장소면 사진도 보여요.
         </p>
       </div>
+    </div>
+  );
+}
+
+// 설정 > 고급: 엑셀 파일에서 가져오기(JSON 복원과 겹쳐서 고급으로 옮김, ver.58)
+function ExcelImportPanel({ onImportExcel, exporting, importing }) {
+  const fileInputRef = useRef(null);
+  return (
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
+      <div className="flex items-center gap-2 text-[13px] text-slate-600 dark:text-slate-300 mb-2.5">
+        <FileSpreadsheet size={14} /> 엑셀 파일에서 가져오기
+      </div>
+        <input ref={fileInputRef} type="file" accept=".xlsx" className="hidden"
+          onChange={e => { const f = e.target.files && e.target.files[0]; if (f) onImportExcel(f); e.target.value = ''; }} />
+        <button onClick={() => fileInputRef.current && fileInputRef.current.click()} disabled={exporting || importing}
+          className="w-full inline-flex items-center justify-center gap-1.5 text-[12px] font-medium px-2.5 py-1.5 rounded-md border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 disabled:opacity-50 transition-all">
+          {importing ? <LoaderCircle size={12} className="wj-spin" /> : <Upload size={12} />}
+          {importing ? '가져오는 중…' : '엑셀 파일에서 가져오기'}
+        </button>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+          새 항목만 추가돼요. 사진은 안 들어와요.
+        </p>
     </div>
   );
 }
@@ -5351,6 +5359,7 @@ function App() {
   const [previewEntryId, setPreviewEntryId] = useState(null); // 업무일지 "확인 먼저" 팝업 — 달력 클릭, 빠른기록의 "일지 보기"에서 사용
   const [previewNoteIds, setPreviewNoteIds] = useState([]);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [settingsAdvancedOpen, setSettingsAdvancedOpen] = useState(false); // 설정 > 고급 펼침
   const [yearEndStore, setYearEndStore] = useState(() => readYearEnd()); // { year, dismissed, kept: [프로젝트 id] } — 이 기기에만 저장
   const [yearEndOpen, setYearEndOpen] = useState(false);
   const [yearEndSnapshot, setYearEndSnapshot] = useState([]); // 정리 창을 열 때의 목록(완료해도 창 안에서는 그대로 보이며 되돌릴 수 있게) [{ id, status }]
@@ -5359,7 +5368,6 @@ function App() {
   const [appendOpen, setAppendOpen] = useState(false); // 합치기 → "기존 일지에 덧붙이기" 화면
   const [mergeDoneKey, setMergeDoneKey] = useState(0); // 합치기가 끝날 때마다 올려서 빠른 기록 탭의 선택 모드를 끝냄 // 빠른 기록 "확인 먼저" 팝업 — 업무일지의 "원본 보기"에서 사용
 
-  const notifiedRef = useRef(false);
   const toastIdRef = useRef(0);
 
   /* ---------- 2. 토스트 알림 ---------- */
@@ -5948,14 +5956,6 @@ function App() {
     }
   };
 
-  useEffect(() => {
-    if (notifiedRef.current || loading || !todos.length) return;
-    const due = todos.filter(t => !t.done && t.due && daysUntil(t.due) <= 0);
-    if (due.length > 0 && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification('업무일지', { body: `오늘 마감·지난 할 일 ${due.length}건이 있어요.` });
-    }
-    notifiedRef.current = true;
-  }, [todos, loading]);
 
   /* ---------- 7. 설정 저장 / 레포 전환(로테이션) ---------- */
   const handleSaveConfig = newCfg => {
@@ -7082,9 +7082,6 @@ function App() {
     }
   };
 
-  const requestNotifPermission = () => {
-    if ('Notification' in window) Notification.requestPermission();
-  };
 
   /* ---------- 13. 렌더링 ---------- */
   // 아직 GitHub 연결(owner/repo/token) 설정이 안 됐으면 연결 화면만 보여줌
@@ -7179,9 +7176,9 @@ function App() {
 
               <div className="space-y-2.5">
                 <SettingsSectionHeader icon={DatabaseIcon} label="데이터 관리" />
-                <DataExportPanel onExport={handleExportData} onExportExcel={handleExportExcel} onImportExcel={handleImportExcel} onImportJson={handleImportJson} exporting={exporting} importing={importing} />
-                <RepoUsagePanel cfg={cfg} />
-                <RepoArchivePanel cfg={cfg} onRotate={handleRotateRepo} />
+                <DataExportPanel onExport={handleExportData} onExportExcel={handleExportExcel} onImportJson={handleImportJson} exporting={exporting} importing={importing} />
+                {/* 이미 보관 레포가 있으면 저장소 교체 칸을 바로 보여줌(없으면 아래 [고급] 안에) */}
+                {hasArchives && <RepoArchivePanel cfg={cfg} onRotate={handleRotateRepo} />}
               </div>
 
               <div className="space-y-2.5">
@@ -7192,17 +7189,24 @@ function App() {
                 <PhraseManager phrases={phrases} onAdd={handleAddPhrase} onDelete={handleDeletePhrase} />
               </div>
 
+              {/* 고급: 자주 안 쓰는 것(엑셀 가져오기·저장소 사용량·저장소 교체)은 접어 둠. 열 때만 그려서 사용량 조회도 그때만 함 */}
               <div className="space-y-2.5">
-                <SettingsSectionHeader icon={SettingsIcon} label="기타" />
-                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-[13px] text-slate-600 dark:text-slate-300"><BellIcon size={14} /> 할 일 알림</div>
-                    <button onClick={requestNotifPermission} className="text-[12px] font-medium px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-transform">권한 요청</button>
+                <button type="button" onClick={() => setSettingsAdvancedOpen(v => !v)} aria-expanded={settingsAdvancedOpen} data-testid="settings-advanced"
+                  className="w-full min-h-10 flex items-center gap-1.5 px-0.5 rounded-md text-left text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide hover:text-slate-700 dark:hover:text-slate-200">
+                  <SettingsIcon size={12} /> 고급
+                  <span className="normal-case font-normal tracking-normal">· 엑셀 가져오기, 저장소 사용량{hasArchives ? '' : '·교체'}</span>
+                  <ChevronDown size={12} className={`ml-auto ${settingsAdvancedOpen ? 'rotate-180 transition-transform' : 'transition-transform'}`} />
+                </button>
+                {settingsAdvancedOpen && (
+                  <div className="space-y-2.5">
+                    <ExcelImportPanel onImportExcel={handleImportExcel} exporting={exporting} importing={importing} />
+                    <RepoUsagePanel cfg={cfg} />
+                    {!hasArchives && <RepoArchivePanel cfg={cfg} onRotate={handleRotateRepo} />}
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-                    이 앱을 열어뒀을 때만 뜨는 알림이에요. 폰이 잠겨있거나 앱을 닫았을 때 울리는 진짜 알람은 아닙니다.
-                  </p>
-                </div>
+                )}
+              </div>
+
+              <div>
                 <p className="text-center text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-1">업무일지 {APP_VERSION}</p>
               </div>
             </div>

@@ -68,6 +68,7 @@ const attrText = page => page.evaluate(() => [...document.querySelectorAll('[ari
     const head = Object.keys(XLSX.utils.sheet_to_json(wb.Sheets['업무일지'])[0]);
     assert.ok(head.includes('내용') && !head.includes('개요'), head.join(','));
     const mk = rows => { const w = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(w, XLSX.utils.json_to_sheet(rows), '업무일지'); return Buffer.from(XLSX.write(w, { type: 'buffer', bookType: 'xlsx' })); };
+    await page.getByTestId('settings-advanced').click();
     const send = async (name, buf) => { await page.locator('input[type=file][accept=".xlsx"]').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: buf }); await settle(page); await settle(page); };
     await send('old.xlsx', mk([{ 날짜: '2026-09-01', 프로젝트: '옛 파일 업무', 개요: '옛 개요 칸 내용' }]));
     await send('new.xlsx', mk([{ 날짜: '2026-09-02', 프로젝트: '', 업무명: '새 파일 업무', 내용: '새 내용 칸 내용' }]));
