@@ -225,7 +225,7 @@ const Quote = mkIcon('quote');
 const DatabaseIcon = mkIcon('database');
 const FileSpreadsheet = mkIcon('file-spreadsheet');
 const Upload = mkIcon('upload');
-const APP_VERSION = 'ver.56 · 2026.12.04';
+const APP_VERSION = 'ver.57 · 2026.12.04';
 const CONFIG_KEY = 'workjournal.ghconfig.v1';
 const THEME_KEY = 'workjournal.theme.v1';
 const PATH_ENTRIES = 'data/entries.json';
@@ -4357,7 +4357,7 @@ const EMPTY_FORM = {
   date: todayStr(),
   projectId: '',
   title: '',
-  category: '개발',
+  category: '기타',
   importance: '중',
   bullets: [''],
   overview: '',
@@ -4447,9 +4447,11 @@ function ProjectPicker({
     className: "border border-slate-200 dark:border-slate-700 disabled:opacity-50"
   }, busy ? '만드는 중…' : '만들기')));
 }
+const LEGACY_DEFAULT_CATEGORY = '개발';
 function sameDraftContent(formA, imgsA, formB, imgsB) {
+  const legacyDefault = formA && formB && formA.category === LEGACY_DEFAULT_CATEGORY && formB.category === EMPTY_FORM.category;
   const norm = (f, imgs) => JSON.stringify({
-    f: Object.keys(EMPTY_FORM).filter(k => k !== 'date').map(k => {
+    f: Object.keys(EMPTY_FORM).filter(k => k !== 'date' && k !== 'importance' && !(legacyDefault && k === 'category')).map(k => {
       const v = f[k];
       return v == null ? Array.isArray(EMPTY_FORM[k]) ? [] : '' : v;
     }),
@@ -4483,6 +4485,7 @@ function EntryFormModal({
   const [newFiles, setNewFiles] = useState([]);
   const [draftRestored, setDraftRestored] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [showExtra, setShowExtra] = useState(false);
   const firstFieldRef = useRef(null);
   const photoInputRef = useRef(null);
   const draftKeyRef = useRef(null);
@@ -4508,13 +4511,14 @@ function EntryFormModal({
     setSaving(false);
     setNewFiles([]);
     setDraftRestored(false);
+    setShowExtra(false);
     draftKeyRef.current = 'wj-draft-entry:' + (initial ? initial.id : prefillNote ? 'note:' + prefillNote.id : 'new');
     let baseForm, baseImages;
     if (initial) {
       baseForm = {
         date: initial.date || todayStr(),
         title: initial.title || '',
-        category: initial.category || '개발',
+        category: initial.category || '기타',
         projectId: initial.projectId || '',
         importance: initial.importance || '중',
         bullets: initial.bullets && initial.bullets.length > 0 ? [...initial.bullets] : [''],
@@ -4744,19 +4748,7 @@ function EntryFormModal({
       date: e.target.value
     })),
     className: "w-full px-2.5 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
-  })), React.createElement("div", null, React.createElement("label", {
-    className: "block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
-  }, "카테고리"), React.createElement("select", {
-    value: form.category,
-    onChange: e => setForm(f => ({
-      ...f,
-      category: e.target.value
-    })),
-    className: "w-full px-2.5 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
-  }, (categories || CATEGORIES).map(c => React.createElement("option", {
-    key: c.id,
-    value: c.id
-  }, c.label))))), React.createElement(ProjectPicker, {
+  }))), React.createElement(ProjectPicker, {
     value: form.projectId,
     projectList: projectList || [],
     onCreateProject: onCreateProject,
@@ -4778,13 +4770,13 @@ function EntryFormModal({
     placeholder: "예: ○○ 설비 트러블슈팅 대응"
   }), React.createElement("p", {
     className: "text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed"
-  }, "같은 프로젝트는 이전에 썼던 이름 그대로 써주세요 — 오타가 나면 다른 프로젝트로 나뉘어요. 입력하면 기존 이름이 밑에 후보로 떠요.")), React.createElement("div", null, React.createElement("label", {
+  }, "그날 한 일의 제목이에요. 여러 날 이어지는 업무는 위의 [프로젝트]에서 골라 묶어요.")), React.createElement("div", null, React.createElement("label", {
     className: "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
   }, React.createElement(TagIcon, {
     size: 12
   }), " 태그 ", React.createElement("span", {
     className: "text-slate-500 dark:text-slate-400 font-normal"
-  }, "(여러 날에 걸친 일을 묶어 볼 때 써요 · Enter로 추가)")), React.createElement(TagInput, {
+  }, "(제품·설비·공정처럼 나중에 주제로 찾을 때 써요 · Enter로 추가)")), React.createElement(TagInput, {
     tags: form.tags,
     onChange: v => setForm(f => ({
       ...f,
@@ -4915,7 +4907,34 @@ function EntryFormModal({
     icon: Plus,
     onClick: addLink,
     className: "mt-0.5 -ml-2"
-  }, "링크 추가")), React.createElement("div", null, React.createElement("label", {
+  }, "링크 추가")), React.createElement("div", null, React.createElement("button", {
+    type: "button",
+    onClick: () => setShowExtra(v => !v),
+    "aria-expanded": showExtra,
+    "data-testid": "form-extra-toggle",
+    className: "w-full min-h-10 inline-flex items-center gap-1.5 px-1 rounded-md text-left text-[12px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+  }, React.createElement(ChevronDown, {
+    size: 12,
+    className: showExtra ? 'rotate-180 transition-transform' : 'transition-transform'
+  }), "카테고리·자료 경로", React.createElement("span", {
+    className: "font-normal text-slate-500 dark:text-slate-400 truncate min-w-0"
+  }, "· ", ((categories || CATEGORIES).find(c => c.id === form.category) || {
+    label: form.category
+  }).label, form.dataPath.trim() ? ' · 자료 경로 있음' : '')), showExtra && React.createElement("div", {
+    className: "space-y-4 mt-2"
+  }, React.createElement("div", null, React.createElement("label", {
+    className: "block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
+  }, "카테고리"), React.createElement("select", {
+    value: form.category,
+    onChange: e => setForm(f => ({
+      ...f,
+      category: e.target.value
+    })),
+    className: "w-full px-2.5 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+  }, (categories || CATEGORIES).map(c => React.createElement("option", {
+    key: c.id,
+    value: c.id
+  }, c.label)))), React.createElement("div", null, React.createElement("label", {
     className: "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
   }, React.createElement(CopyIcon, {
     size: 12
@@ -4932,7 +4951,7 @@ function EntryFormModal({
     className: "w-full px-3 py-2 rounded-lg text-[13px] font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
   }), React.createElement("p", {
     className: "text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed"
-  }, "사내망 경로는 클릭해서 안 열리는 경우가 많아서, 카드에서 버튼으로 복사한 뒤 탐색기 주소창에 붙여넣는 방식이에요.")), React.createElement("div", null, React.createElement("label", {
+  }, "사내망 경로는 클릭해서 안 열리는 경우가 많아서, 카드에서 버튼으로 복사한 뒤 탐색기 주소창에 붙여넣는 방식이에요.")))), React.createElement("div", null, React.createElement("label", {
     className: "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
   }, React.createElement(ImageIcon, {
     size: 12
@@ -5841,7 +5860,7 @@ function ProjectDetail({
     },
     placeholder: project.status === '폐기' ? '예: 고객 사양 변경으로 새로 진행' : '예: 표준 도면 7종 배포',
     className: inputCls.replace('bg-slate-50', 'bg-white')
-  }))), React.createElement(GroupPicker, {
+  }))), (isPastProject(project) || project.groupId) && React.createElement(GroupPicker, {
     value: project.groupId || '',
     groups: groups || [],
     onCreateGroup: onCreateGroup,
@@ -9727,6 +9746,7 @@ function App() {
       showToast('삭제 실패: ' + err.message, () => handleDeleteGroup(group));
     }
   };
+  const hasPastProject = useMemo(() => projects.some(x => !x.deleted && isPastProject(x)), [projects]);
   const projectGroupCounts = useMemo(() => {
     const c = {};
     projects.forEach(x => {
@@ -10243,7 +10263,7 @@ function App() {
   }), React.createElement(TagManager, {
     tags: manageTags,
     onRename: handleRenameTag
-  }), React.createElement(ProjectGroupManager, {
+  }), (projectGroups.length > 0 || hasPastProject) && React.createElement(ProjectGroupManager, {
     groups: projectGroups,
     counts: projectGroupCounts,
     onCreate: handleCreateGroup,

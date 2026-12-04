@@ -164,31 +164,39 @@ const proj = (fake, id) => fake.get('data/projects.json').find(x => x.id === id)
     assert.ok((await panelText(page)).includes('ECR · 2'));
   }, { seed: scenario });
 
+  await test('진행 중·보류 프로젝트 상세에는 분류 고르기가 없음(분류는 지난 프로젝트 폴더에서만 쓰임)', async ({ page }) => {
+    await open(page);
+    await page.getByTestId('project-card').filter({ hasText: '보류 프로젝트' }).click(); await page.waitForTimeout(300);
+    assert.strictEqual(await page.getByLabel(/^분류/).count(), 0);
+  }, { seed: scenario });
+
   await test('상세에서 새 분류 만들기 → 분류 파일에 추가 + 프로젝트에 연결. 같은 이름(대소문자·띄어쓰기 달라도)이면 기존 것을 씀', async ({ page, fake }) => {
     await open(page);
-    await page.getByTestId('project-card').filter({ hasText: '보류 프로젝트' }).click();
+    await folder(page, `${Y}년`).click();
+    await row(page, '분류 없는 완료').locator('button').first().click();
     await page.getByLabel(/^분류/).selectOption('__new__');
     await page.getByLabel('새 분류 이름').fill('설계 스케줄');
     await page.getByRole('button', { name: '만들기' }).last().click(); await settle(page);
     const g = fake.get('data/project-groups.json').find(x => x.name === '설계 스케줄');
-    assert.ok(g); assert.strictEqual(proj(fake, 'h1').groupId, g.id);
+    assert.ok(g); assert.strictEqual(proj(fake, 'a4').groupId, g.id);
     await page.getByLabel(/^분류/).selectOption('__new__');
     await page.getByLabel('새 분류 이름').fill('ecr');
     await page.getByRole('button', { name: '만들기' }).last().click(); await settle(page);
     assert.strictEqual(fake.get('data/project-groups.json').length, 4, '같은 이름은 새로 만들지 않음');
-    assert.strictEqual(proj(fake, 'h1').groupId, 'g2');
+    assert.strictEqual(proj(fake, 'a4').groupId, 'g2');
   }, { seed: scenario });
 
   await test('분류 만들기 저장 실패 → 안내, 분류 파일·프로젝트 그대로', async ({ page, fake }) => {
     await open(page);
-    await page.getByTestId('project-card').filter({ hasText: '보류 프로젝트' }).click();
+    await folder(page, `${Y}년`).click();
+    await row(page, '분류 없는 완료').locator('button').first().click();
     fake.failNext.push({ path: 'data/project-groups.json', status: 500 });
     await page.getByLabel(/^분류/).selectOption('__new__');
     await page.getByLabel('새 분류 이름').fill('실패할 분류');
     await page.getByRole('button', { name: '만들기' }).last().click(); await settle(page);
     assert.ok(await page.locator('text=분류 저장 실패').count() >= 1);
     assert.strictEqual(fake.get('data/project-groups.json').length, 3);
-    assert.ok(!proj(fake, 'h1').groupId);
+    assert.ok(!proj(fake, 'a4').groupId);
   }, { seed: scenario });
 
   await test('자료 위치: 입력칸을 벗어나면 저장, 폴더 줄에 경로와 복사 버튼', async ({ page, fake }) => {
