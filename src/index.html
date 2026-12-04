@@ -263,7 +263,7 @@ const Upload = mkIcon('upload');
 =========================================================== */
 // 지금 보고 있는 화면이 최신 배포본인지 헷갈릴 때(캐시 문제 등) 설정 탭 맨 아래에서 확인하는 용도.
 // index.html/sw.js를 의미 있게 바꿀 때마다 이 값도 같이 올려주세요.
-const APP_VERSION = 'ver.55 · 2026.12.03';
+const APP_VERSION = 'ver.56 · 2026.12.04';
 const CONFIG_KEY = 'workjournal.ghconfig.v1';
 const THEME_KEY = 'workjournal.theme.v1';
 const PATH_ENTRIES = 'data/entries.json';
@@ -288,12 +288,12 @@ const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c])); // 기�
 // 사용자가 추가한 카테고리 고를 색 팔레트 — 자유 색상 선택 대신 앱 톤에 맞는 것 중에서만 고르게 해서 난잡해지는 걸 방지
 const CUSTOM_CATEGORY_COLORS = ['#5B9DF9', '#8B7CF6', '#45C4B0', '#F0654A', '#E8A93B', '#EC7FB0', '#3FB6E0', '#8B93A1'];
 
+// 중요도: ver.56부터 화면에서 입력·표시하지 않음(즐겨찾기로 일원화). 저장된 값은 그대로 두고, 엑셀·JSON 가져오기 검사에만 씀
 const IMPORTANCE_LEVELS = [
   { id: '상', label: '상', level: 3, color: '#F0654A' },
   { id: '중', label: '중', level: 2, color: '#E8A93B' },
   { id: '하', label: '하', level: 1, color: '#5B9DF9' },
 ];
-const IMPORTANCE_MAP = Object.fromEntries(IMPORTANCE_LEVELS.map(i => [i.id, i]));
 
 // 짧은 진동 피드백 — 지원 안 하는 기기(대부분의 PC 브라우저 등)에서는 조용히 무시됨
 function vibrate(pattern) {
@@ -974,24 +974,6 @@ function CategoryBadge({ category, size = 'md', categoryMap }) {
       <Ico size={size === 'sm' ? 11 : 12} strokeWidth={2.4} />
       {meta.label}
     </span>
-  );
-}
-
-function ImportanceMeter({ level, showLabel = true }) {
-  const meta = IMPORTANCE_MAP[level] || IMPORTANCE_MAP['하'];
-  return (
-    <div className="flex items-center gap-1.5" title={`중요도: ${meta.label}`}>
-      <div className="flex items-end gap-[2px] h-3">
-        {[1, 2, 3].map(bar => (
-          <span key={bar} className="w-[3px] rounded-[2px]" style={{
-            height: `${bar * 4}px`,
-            background: bar <= meta.level ? meta.color : 'transparent',
-            border: `1px solid ${bar <= meta.level ? meta.color : '#4B5563'}`,
-          }} />
-        ))}
-      </div>
-      {showLabel && <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{meta.label}</span>}
-    </div>
   );
 }
 
@@ -2680,24 +2662,20 @@ function MemoSection({ memos, onAdd, onEdit, onDelete }) {
 /* ===========================================================
    업무일지 탭 (통계 / 필터 / 카드 / 작성폼)
 =========================================================== */
-function StatsStrip({ entries, hasFilters, monthFilter, importanceFilter, onSelectAll, onSelectMonth, onSelectImportance }) {
+function StatsStrip({ entries, hasFilters, monthFilter, favoriteOnly, onSelectAll, onSelectMonth, onSelectFavorite }) {
   const stats = useMemo(() => {
     const now = new Date();
     const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     return {
       total: entries.length,
       month: entries.filter(e => (e.date || '').startsWith(key)).length,
-      high: entries.filter(e => e.importance === '상').length,
-      mid: entries.filter(e => e.importance === '중').length,
-      low: entries.filter(e => e.importance === '하').length,
+      fav: entries.filter(e => e.favorite).length,
     };
   }, [entries]);
   const items = [
     { key: 'all', label: '전체 일지', value: stats.total, active: !hasFilters, onClick: onSelectAll },
     { key: 'month', label: '이번 달', value: stats.month, active: monthFilter, onClick: onSelectMonth },
-    { key: '상', label: '중요도 상', value: stats.high, active: importanceFilter === '상', onClick: () => onSelectImportance('상') },
-    { key: '중', label: '중요도 중', value: stats.mid, active: importanceFilter === '중', onClick: () => onSelectImportance('중') },
-    { key: '하', label: '중요도 하', value: stats.low, active: importanceFilter === '하', onClick: () => onSelectImportance('하') },
+    { key: 'fav', label: '즐겨찾기', value: stats.fav, active: favoriteOnly, onClick: onSelectFavorite },
   ];
   return (
     <div className="flex items-stretch rounded-lg border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/40 overflow-hidden">
@@ -3106,7 +3084,6 @@ function EntryCard({ cfg, entry, query, onEdit, onDelete, onToggleFavorite, onVi
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-1.5">
               <CategoryBadge category={entry.category} categoryMap={catMap} />
-              <ImportanceMeter level={entry.importance} />
               <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-x-2 gap-y-0.5 flex-wrap" data-testid="entry-stamp">
                 <span className="inline-flex items-center gap-1"><Calendar size={11} /> {fmtDateShort(entry.date)}</span>
                 {/* 작성 시각: 일지 날짜와 같은 날이면 시간만, 다른 날(나중에 몰아서 쓴 경우)이면 날짜까지 */}
@@ -3485,7 +3462,7 @@ function EntryFormModal({ open, initial, prefillNote, presetProject, cfg, existi
         )}
 
         <div className="px-5 sm:px-6 py-5 space-y-4 overflow-y-auto">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">날짜</label>
               <input ref={firstFieldRef} type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))}
@@ -3497,18 +3474,6 @@ function EntryFormModal({ open, initial, prefillNote, presetProject, cfg, existi
                 className="w-full px-2.5 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
                 {(categories || CATEGORIES).map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
               </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">중요도</label>
-              <div className="flex gap-1">
-                {IMPORTANCE_LEVELS.map(lv => (
-                  <button type="button" key={lv.id} onClick={() => setForm(f => ({ ...f, importance: lv.id }))}
-                    className={`flex-1 py-2 rounded-lg text-[13px] font-medium border transition-colors ${form.importance === lv.id ? 'text-slate-900 border-transparent' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'}`}
-                    style={form.importance === lv.id ? { background: lv.color } : {}}>
-                    {lv.label}
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
 
@@ -4624,7 +4589,6 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
   const [query, setQuery] = useState('');
   const [projectFilter, setProjectFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [importanceFilter, setImportanceFilter] = useState('');
   const [tagFilter, setTagFilter] = useState('');
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [monthFilter, setMonthFilter] = useState(false); // 상단 통계의 "이번 달" 클릭 시 켜지는 필터
@@ -4770,7 +4734,7 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
   const isYearOpen = (year, idx) => (yearToggles[year] !== undefined ? yearToggles[year] : idx === 0);
   const toggleYear = (year, idx) => setYearToggles(prev => ({ ...prev, [year]: !isYearOpen(year, idx) }));
 
-  // "하이라이트" 보기 — 즐겨찾기 또는 중요도 "상"만 골라 연도 단위로 보여줌 (이력서·연말 회고용)
+  // "하이라이트" 보기 — 즐겨찾기한 일지를 연도 단위로 보여줌(이력서·연말 회고용). 중요도 입력을 없앤 뒤에도 예전에 "상"으로 저장한 일지는 함께 보여줌
   const highlightEntries = useMemo(() => {
     const y = String(highlightYear);
     return activeEntries.filter(e => (e.favorite || e.importance === '상') && (e.date || '').startsWith(y))
@@ -4784,7 +4748,6 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
     return activeEntries
       .filter(e => !projectFilter || e.title === projectFilter)
       .filter(e => !categoryFilter || e.category === categoryFilter)
-      .filter(e => !importanceFilter || e.importance === importanceFilter)
       .filter(e => !tagFilter || (e.tags || []).some(t => tagKey(t) === tagKey(tagFilter)))
       .filter(e => !favoriteOnly || e.favorite)
       .filter(e => !monthFilter || (e.date || '').startsWith(currentMonthKey))
@@ -4794,7 +4757,7 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
         return hay.includes(q);
       })
       .sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
-  }, [activeEntries, query, projectFilter, categoryFilter, importanceFilter, tagFilter, favoriteOnly, monthFilter, currentMonthKey]);
+  }, [activeEntries, query, projectFilter, categoryFilter, tagFilter, favoriteOnly, monthFilter, currentMonthKey]);
 
   // ---- 일괄 선택 (선택 모드) ----
   const sel = useSelection();
@@ -4813,11 +4776,11 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
   const allSelectedFav = selectedEntries.length > 0 && selectedEntries.every(e => e.favorite);
   const toggleAllSelection = () => sel.setAll(selectedIds.length >= selectableIds.length ? [] : selectableIds);
 
-  const hasFilters = !!(query || projectFilter || categoryFilter || importanceFilter || tagFilter || favoriteOnly || monthFilter);
-  const resetFilters = () => { setQuery(''); setProjectFilter(''); setCategoryFilter(''); setImportanceFilter(''); setTagFilter(''); setFavoriteOnly(false); setMonthFilter(false); };
+  const hasFilters = !!(query || projectFilter || categoryFilter || tagFilter || favoriteOnly || monthFilter);
+  const resetFilters = () => { setQuery(''); setProjectFilter(''); setCategoryFilter(''); setTagFilter(''); setFavoriteOnly(false); setMonthFilter(false); };
   // "필터" 버튼에 표시할 개수 — 검색어는 별도로 항상 보이는 칸이라 여기 안 셈
-  const pillFilterCount = [projectFilter, categoryFilter, importanceFilter, tagFilter].filter(Boolean).length + (favoriteOnly ? 1 : 0) + (monthFilter ? 1 : 0);
-  // 요약 안의 통계(전체 일지/이번 달/중요도별) 클릭 시 — 다른 필터는 다 지우고 그 조건 하나만 적용해서 목록 보기로 바로 이동
+  const pillFilterCount = [projectFilter, categoryFilter, tagFilter].filter(Boolean).length + (favoriteOnly ? 1 : 0) + (monthFilter ? 1 : 0);
+  // 요약 안의 통계(전체 일지/이번 달/즐겨찾기) 클릭 시 — 다른 필터는 다 지우고 그 조건 하나만 적용해서 목록 보기로 바로 이동
   const jumpToStat = setup => { resetFilters(); setup(); setView('list'); setShowTrash(false); };
 
   // ---- 위쪽 줄들(배치: 보기 전환 → [목록일 때만] 검색·필터 → 도구 줄 → 요약·내용) ----
@@ -4925,7 +4888,6 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
         <div className="grid items-stretch gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
           <SelectPill value={projectFilter} onChange={setProjectFilter} options={projects} placeholder="전체 프로젝트" icon={FolderKanban} />
           <SelectPill value={categoryFilter} onChange={setCategoryFilter} options={categories.map(c => c.id)} placeholder="전체 카테고리" icon={Code2} />
-          <SelectPill value={importanceFilter} onChange={setImportanceFilter} options={IMPORTANCE_LEVELS.map(i => i.id)} placeholder="전체 중요도" icon={AlertTriangle} />
           <SelectPill value={tagFilter} onChange={setTagFilter} options={allTags} placeholder="전체 태그" icon={TagIcon} />
           <button onClick={() => setFavoriteOnly(v => !v)}
             className={`inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg text-xs font-medium border whitespace-nowrap transition-colors ${favoriteOnly ? 'border-[#E8A93B]/50 bg-[#E8A93B]/10 text-[#E8A93B]' : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'}`}>
@@ -4943,10 +4905,10 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
       {renderToolbar()}
       {showSummary && (
         <div className="wj-enter space-y-2.5" data-testid="entries-summary">
-          <StatsStrip entries={activeEntries} hasFilters={hasFilters} monthFilter={monthFilter} importanceFilter={importanceFilter}
+          <StatsStrip entries={activeEntries} hasFilters={hasFilters} monthFilter={monthFilter} favoriteOnly={favoriteOnly}
             onSelectAll={() => jumpToStat(() => {})}
             onSelectMonth={() => jumpToStat(() => setMonthFilter(true))}
-            onSelectImportance={level => jumpToStat(() => setImportanceFilter(level))} />
+            onSelectFavorite={() => jumpToStat(() => setFavoriteOnly(true))} />
           <SummaryPanel entries={activeEntries} categories={categories} />
         </div>
       )}
@@ -5105,7 +5067,6 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
                       <button onClick={() => onPreviewEntry(entry)} data-testid="timeline-card" className="flex-1 min-w-0 text-left rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-slate-300 dark:hover:border-slate-700 p-3.5 mb-3 active:scale-[0.98] transition-all">
                         <div className="flex items-center gap-2 flex-wrap mb-1.5">
                           <CategoryBadge category={entry.category} size="sm" categoryMap={categoryMap} />
-                          <ImportanceMeter level={entry.importance} showLabel={false} />
                           {entry.favorite && <Star size={12} className="text-[#E8A93B]" fill="#E8A93B" />}
                           {entry._readonly && <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">보관 레포</span>}
                         </div>
@@ -5152,10 +5113,10 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
               <TextAction onClick={() => setHighlightYear(new Date().getFullYear())}>올해로</TextAction>
             )}
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 px-0.5 -mt-1">즐겨찾기 또는 중요도 "상"으로 표시한 일지만 모아서 보여줘요 — 이력서·연말 회고에 쓰기 좋아요.</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 px-0.5 -mt-1">즐겨찾기(★)한 일지를 모아서 보여줘요 — 이력서·연말 회고에 쓰기 좋아요. 예전에 중요도 "상"으로 표시한 일지도 함께 나와요.</p>
           {highlightEntries.length === 0 ? (
             <div className="text-center py-14 text-slate-500 dark:text-slate-400 text-[13px]">
-              {highlightYear}년에는 즐겨찾기하거나 중요도 "상"으로 표시한 일지가 없어요.
+              {highlightYear}년에는 즐겨찾기한 일지가 없어요. 일지 카드의 ★를 누르면 여기에 모여요.
             </div>
           ) : (
             <div className="space-y-3">
@@ -5217,9 +5178,6 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
           <BulkSelectControl icon={Code2} label="카테고리 변경" disabled={bulkBusy || selectedIds.length === 0}
             options={categories.map(c => ({ value: c.id, label: c.label }))}
             onChange={v => runBulk(() => onBulkField(selectedIds, 'category', v))} />
-          <BulkSelectControl icon={AlertTriangle} label="중요도 변경" disabled={bulkBusy || selectedIds.length === 0}
-            options={IMPORTANCE_LEVELS.map(i => ({ value: i.id, label: `중요도 ${i.label}` }))}
-            onChange={v => runBulk(() => onBulkField(selectedIds, 'importance', v))} />
           <BulkButton icon={TrashIcon} label="휴지통으로" danger disabled={bulkBusy || selectedIds.length === 0}
             onClick={() => runBulk(() => onBulkDelete(selectedIds))} />
         </SelectionBar>
@@ -6455,7 +6413,7 @@ function App() {
       return false;
     }
   };
-  const BULK_FIELD_LABEL = { category: '카테고리', importance: '중요도' };
+  const BULK_FIELD_LABEL = { category: '카테고리' };
   /* ---------- 태그 이름 바꾸기/합치기 ----------
      저장 1번으로 모든 일지(휴지통 포함)의 태그를 바꿈. 409 충돌이면 최신 데이터에 같은 변경을 다시 적용(그 사이 다른 기기가 추가한 일지도 같이 바뀜).
      실행취소용으로 바뀐 일지의 이전 태그·수정 시각을 기록해 두고, 되돌릴 때는 "바꾼 뒤 상태 그대로인 일지"만 되돌림(그 뒤에 직접 고친 일지는 건드리지 않음) */

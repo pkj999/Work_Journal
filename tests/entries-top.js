@@ -1,5 +1,5 @@
 // 업무일지 탭 상단 정리: 보기 전환이 맨 위, 검색·필터는 목록 보기에서만, 개수·[요약]·[선택]·[휴지통]은 도구 줄 한 줄,
-// 통계(전체 일지/이번 달/중요도)는 접힌 [요약] 안으로, '이번 달' 거르기는 필터 안으로
+// 통계(전체 일지/이번 달/즐겨찾기)는 접힌 [요약] 안으로, '이번 달' 거르기는 필터 안으로
 const { test, summary, assert, gotoEntries, settle, seed } = require('./lib');
 
 const SEARCH = '업무명, 내용, 문제해결, 태그 검색…';
@@ -72,10 +72,10 @@ const top = async loc => (await loc.boundingBox()).y;
     await gotoEntries(page);
     await view(page, '모아보기').click(); await page.waitForTimeout(300);
     await summaryBtn(page).click(); await page.waitForTimeout(300);
-    await page.getByTestId('entries-summary').getByRole('button', { name: /중요도 상/ }).click(); await settle(page);
+    await page.getByTestId('entries-summary').getByRole('button', { name: /즐겨찾기/ }).click(); await settle(page);
     assert.ok(await searchBox(page).isVisible(), '목록 보기로 와야 함');
     assert.strictEqual(await count(page), '1건 표시 중 (전체 4건)');
-    assert.strictEqual(await page.locator('text=프로젝트A').count(), 1);
+    assert.strictEqual(await page.locator('text=프로젝트B >> visible=true').count(), 1);
     await page.getByTestId('entries-summary').getByRole('button', { name: /전체 일지/ }).click(); await settle(page);
     assert.strictEqual(await count(page), '4건');
   });

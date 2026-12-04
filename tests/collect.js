@@ -257,7 +257,7 @@ const cardTexts = async page => (await cards(page).allInnerTexts()).map(t => t.r
     const opts = await page.locator('select option').allInnerTexts();
     const a = opts.filter(o => /^(A제품|a제품|A 제품)$/.test(o.trim()));
     assert.strictEqual(a.length, 1, JSON.stringify(opts));
-    await page.locator('select').nth(3).selectOption({ label: a[0].trim() });
+    await page.locator('select').filter({ has: page.locator('option', { hasText: '전체 태그' }) }).selectOption({ label: a[0].trim() });
     await page.waitForTimeout(400);
     assert.ok((await page.locator('text=4건 표시 중').count()) >= 1, '표기가 다른 일지까지 4건');
   }, { seed: scenario });
