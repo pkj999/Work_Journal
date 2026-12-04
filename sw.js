@@ -2,7 +2,7 @@
 // 로컬 파일(index.html, manifest, 아이콘)만 캐시하고,
 // 외부 CDN(폰트/React/엑셀 라이브러리)은 그대로 네트워크로 통과시킵니다.
 // (Babel·Tailwind는 빌드 때 미리 변환해서 index.html 안에 들어 있으므로 따로 받지 않음)
-const CACHE_NAME = 'workjournal-shell-ver61';
+const CACHE_NAME = 'workjournal-shell-ver62';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png?v=27', './icon-512.png?v=27'];
 
 self.addEventListener('install', event => {
