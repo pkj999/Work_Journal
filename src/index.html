@@ -181,6 +181,7 @@ const ICON_PATHS = {
   'file-spreadsheet': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
   circle: '<circle cx="12" cy="12" r="10"/>',
+  bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
   'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
@@ -255,13 +256,14 @@ const Quote = mkIcon('quote');
 const DatabaseIcon = mkIcon('database');
 const FileSpreadsheet = mkIcon('file-spreadsheet');
 const Upload = mkIcon('upload');
+const BookmarkIcon = mkIcon('bookmark');
 
 /* ===========================================================
    상수
 =========================================================== */
 // 지금 보고 있는 화면이 최신 배포본인지 헷갈릴 때(캐시 문제 등) 설정 탭 맨 아래에서 확인하는 용도.
 // index.html/sw.js를 의미 있게 바꿀 때마다 이 값도 같이 올려주세요.
-const APP_VERSION = 'ver.59 · 2026.12.04';
+const APP_VERSION = 'ver.60 · 2026.12.04';
 const CONFIG_KEY = 'workjournal.ghconfig.v1';
 const THEME_KEY = 'workjournal.theme.v1';
 const PATH_ENTRIES = 'data/entries.json';
@@ -271,7 +273,7 @@ const PATH_PHRASES = 'data/phrases.json';
 const PATH_CATEGORIES = 'data/categories.json'; // 사용자가 직접 추가한 카테고리
 const PATH_PROJECTS = 'data/projects.json'; // 프로젝트(여러 날에 걸친 업무): { id, name, purpose, status, deadline, createdAt, updatedAt, deleted? }. 일지는 projectId로 연결(없으면 현장 기록)
 const PATH_PROJECT_GROUPS = 'data/project-groups.json'; // 프로젝트 분류(내가 직접 만드는 목록): { id, name, createdAt }. 프로젝트는 groupId로 연결
-const PATH_MEMOS = 'data/memos.json'; // 할 일 탭 "기억할 것" 섹션 — 완료해도 안 사라지는 상시 메모
+const PATH_MEMOS = 'data/memos.json'; // "기억할 것" — 완료해도 안 사라지는 상시 메모(헤더의 [기억할 것] 버튼 창)
 const GH_API = 'https://api.github.com';
 
 const CATEGORIES = [
@@ -2464,7 +2466,7 @@ function TodoTab({ todos, onAdd, onToggle, onDelete, onEdit, onClearDone, onBulk
 
   return (
     <div className="flex flex-col gap-3">
-      {/* 기억할 것은 업무일지 탭 > 모아보기 > 기타 폴더로 옮김(찾을 때는 헤더의 통합 검색) */}
+      {/* 기억할 것은 헤더의 [기억할 것] 버튼 창에 있음(찾을 때는 헤더의 통합 검색도 됨) */}
       <>
       {(overdueCount > 0 || todayCount > 0) && (
         <div className="flex items-center gap-2 rounded-lg border border-[#F0654A]/25 bg-[#F0654A0D] px-3 py-2 text-[12px] text-[#F0654A]">
@@ -3883,13 +3885,13 @@ function ArchiveRow({ project, selected, onSelect }) {
   );
 }
 
-function PastProjectFolders({ folders, groupMap, openFolder, onToggleFolder, selectedId, onSelect, renderDetail, renderMemo }) {
+function PastProjectFolders({ folders, groupMap, openFolder, onToggleFolder, selectedId, onSelect, renderDetail }) {
   const [collapsed, setCollapsed] = useState({}); // 접어 둔 분류 묶음 "폴더id:분류id"
   if (!folders.length) return null;
   const cur = folders.find(f => f.id === openFolder);
   return (
     <div className="space-y-2">
-      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">지난 프로젝트 <span className="font-normal">· 기타(기억할 것)</span></div>
+      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">지난 프로젝트</div>
       <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="지난 프로젝트 폴더">
         {folders.map(f => {
           const open = openFolder === f.id;
@@ -3900,7 +3902,6 @@ function PastProjectFolders({ folders, groupMap, openFolder, onToggleFolder, sel
                 : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}>
               <span className="text-[#E8A93B]"><FolderIcon open={open} /></span>
               {f.label}
-              {f.kind === 'memo' && <span className={`text-[11px] font-normal ${open ? 'opacity-80' : 'text-slate-500 dark:text-slate-400'}`}>· 기억할 것</span>}
               <span className={`font-mono text-[11px] font-normal ${open ? 'opacity-80' : 'text-slate-500 dark:text-slate-400'}`}>{f.items.length}</span>
             </button>
           );
@@ -3912,7 +3913,7 @@ function PastProjectFolders({ folders, groupMap, openFolder, onToggleFolder, sel
             <span className="text-[15px] font-semibold text-slate-800 dark:text-slate-100">{cur.title}</span>
             <span className="text-[12px] text-slate-500 dark:text-slate-400">{cur.items.length}개</span>
           </div>
-          {cur.kind === 'memo' ? renderMemo() : groupByProjectGroup(cur.items, groupMap).map(g => {
+          {groupByProjectGroup(cur.items, groupMap).map(g => {
             const key = `${cur.id}:${g.id}`;
             const open = !collapsed[key];
             return (
@@ -4141,6 +4142,36 @@ function ProjectDetail({ project, otherNames, groups, onCreateGroup, onUpdate, o
 }
 
 /* ===========================================================
+   기억할 것 창 — 헤더의 [기억할 것] 버튼으로 어느 탭에서든 엶(ver.60).
+   닫아도 안의 입력 중인 글·검색어가 남도록 내용은 계속 그려 두고 보이기만 끔.
+=========================================================== */
+function MemoSheet({ open, onClose, memos, onAdd, onEdit, onDelete }) {
+  useBackButtonClose(open, onClose);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = e => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  return (
+    <div className={open ? 'fixed inset-0 z-[70] flex items-start justify-center p-4 overflow-y-auto' : 'hidden'} role="dialog" aria-label="기억할 것" aria-hidden={!open} data-testid="memo-sheet">
+      <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative wj-modal-pop w-full max-w-2xl mt-6 sm:mt-14 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 shadow-xl p-3.5">
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          <span className="flex items-center gap-2 text-[15px] font-semibold text-slate-800 dark:text-slate-100">
+            <BookmarkIcon size={16} className="text-[#E8A93B]" /> 기억할 것 <span className="text-[12px] font-normal text-slate-500 dark:text-slate-400">{memos.length}개</span>
+          </span>
+          <IconButton label="기억할 것 닫기" onClick={onClose} className="-mr-1.5"><X size={16} /></IconButton>
+        </div>
+        <div className="max-h-[75vh] overflow-y-auto">
+          <MemoSection memos={memos} onAdd={onAdd} onEdit={onEdit} onDelete={onDelete} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ===========================================================
    통합 검색 — 헤더의 돋보기(또는 / 키)로 어느 탭에서든 열림.
    기억할 것을 맨 위에(내용을 그 자리에서 다 보여줌), 그다음 프로젝트·일지·빠른 기록. 여러 단어는 모두 들어간 것만.
 =========================================================== */
@@ -4360,7 +4391,7 @@ function YearEndSheet({ open, year, projectMap, snapshot, keptIds, onClose, onCl
   );
 }
 
-function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, onEdit, onDelete, onToggleFavorite, onBulkDelete, onBulkFavorite, onBulkField, onRestore, onPermanentDelete, onBulkRestore, onBulkPermanentDelete, onViewSource, onPreviewEntry, hasArchives, archivesLoaded, archiveLoading, onLoadArchives, projectRecords, onCreateProject, onUpdateProject, onDeleteProject, onWriteForProject, onPromoteTitle, projectGroups, onCreateGroup, memos, onAddMemo, onEditMemo, onDeleteMemo, navProject, yearEnd, onOpenYearEnd, onDismissYearEnd }) {
+function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, onEdit, onDelete, onToggleFavorite, onBulkDelete, onBulkFavorite, onBulkField, onRestore, onPermanentDelete, onBulkRestore, onBulkPermanentDelete, onViewSource, onPreviewEntry, hasArchives, archivesLoaded, archiveLoading, onLoadArchives, projectRecords, onCreateProject, onUpdateProject, onDeleteProject, onWriteForProject, onPromoteTitle, projectGroups, onCreateGroup, navProject, yearEnd, onOpenYearEnd, onDismissYearEnd }) {
   const [query, setQuery] = useState('');
   const [projectFilter, setProjectFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -4457,13 +4488,8 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
   };
   const activeProjects = projectList.filter(x => !isPastProject(x));
   const projectFolders = useMemo(() => buildPastFolders(projectList), [projectList]);
-  // 폴더 순서: 연도(최근 먼저) → 기타(기억할 것) → 폐기
-  const pastFolders = useMemo(() => {
-    const etc = { id: 'etc', kind: 'memo', label: '기타', title: '기억할 것', items: memos || [] };
-    const k = projectFolders.findIndex(f => f.id === 'dropped');
-    return k < 0 ? [...projectFolders, etc] : [...projectFolders.slice(0, k), etc, ...projectFolders.slice(k)];
-  }, [projectFolders, memos]);
-  const renderMemo = () => <MemoSection memos={memos || []} onAdd={onAddMemo} onEdit={onEditMemo} onDelete={onDeleteMemo} />;
+  // 폴더 순서: 연도(최근 먼저) → 폐기. 기억할 것은 헤더의 [기억할 것] 창으로 옮김(ver.60)
+  const pastFolders = projectFolders;
   // 통합 검색에서 프로젝트를 누르면 모아보기로 와서 그 프로젝트를 엶
   useEffect(() => { if (navProject && navProject.id) { setView('project'); setTimelineProject(null); setSelProjectId(navProject.id); } }, [navProject]);
   const groupMap = useMemo(() => { const m = {}; (projectGroups || []).forEach(g => { m[g.id] = g; }); return m; }, [projectGroups]);
@@ -4719,7 +4745,7 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
             <div className="space-y-4">
               <div className="text-center py-10 text-slate-500 dark:text-slate-400 text-[13px]">아직 모아볼 일지가 없어요.</div>
               <PastProjectFolders folders={pastFolders} groupMap={groupMap} openFolder={openFolder} onToggleFolder={toggleFolder}
-                selectedId={null} onSelect={pickProject} renderDetail={renderProjectDetail} renderMemo={renderMemo} />
+                selectedId={null} onSelect={pickProject} renderDetail={renderProjectDetail} />
             </div>
           ) : (
             <React.Fragment>
@@ -4750,7 +4776,7 @@ function EntriesTab({ cfg, entries, notes, categories, categoryMap, onOpenNew, o
                   {selProject && !isPastProject(selProject) && <div className="mt-2">{renderProjectDetail()}</div>}
                   <div className="mt-3.5">
                     <PastProjectFolders folders={pastFolders} groupMap={groupMap} openFolder={openFolder} onToggleFolder={toggleFolder}
-                      selectedId={selProject && isPastProject(selProject) ? selProject.id : null} onSelect={pickProject} renderDetail={renderProjectDetail} renderMemo={renderMemo} />
+                      selectedId={selProject && isPastProject(selProject) ? selProject.id : null} onSelect={pickProject} renderDetail={renderProjectDetail} />
                   </div>
                 </div>
 
@@ -5103,6 +5129,8 @@ function App() {
   const [previewEntryId, setPreviewEntryId] = useState(null); // 업무일지 "확인 먼저" 팝업 — 달력 클릭, 빠른기록의 "일지 보기"에서 사용
   const [previewNoteIds, setPreviewNoteIds] = useState([]);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [memoOpen, setMemoOpen] = useState(false); // 헤더의 [기억할 것] 창
+  const closeMemoSheet = useCallback(() => setMemoOpen(false), []);
   const [settingsAdvancedOpen, setSettingsAdvancedOpen] = useState(false); // 설정 > 고급 펼침
   const [yearEndStore, setYearEndStore] = useState(() => readYearEnd()); // { year, dismissed, kept: [프로젝트 id] } — 이 기기에만 저장
   const [yearEndOpen, setYearEndOpen] = useState(false);
@@ -6833,6 +6861,7 @@ function App() {
             <Logo />
             <div className="flex items-center gap-1.5">
               <IconButton label="통합 검색" title="통합 검색 ( / )" onClick={() => setSearchOpen(true)}><Search size={16} /></IconButton>
+              <IconButton label="기억할 것" title="기억할 것" onClick={() => setMemoOpen(true)}><BookmarkIcon size={16} /></IconButton>
               <IconButton label="새로고침" onClick={loadAll} disabled={loading}><RefreshCw size={16} className={loading ? 'wj-spin' : ''} /></IconButton>
               <IconButton label={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'} onClick={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))}>
                 {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
@@ -6886,7 +6915,7 @@ function App() {
           {tab === 'quick' && <QuickCaptureTab cfg={cfg} notes={displayNotes} phrases={phrases} editingNote={editingNote} onEditNote={setEditingNote} onAdd={handleAddNote} onDelete={handleDeleteNote} onBulkDelete={handleBulkDeleteNotes} onRestore={handleRestoreNote} onPermanentDelete={handlePermanentDeleteNote} onEditSave={handleEditNoteSave} onPromote={handlePromote} onViewEntry={handleViewLinkedEntry} uploading={uploading} savingEdit={savingNoteEdit} hasArchives={hasArchives} archivesLoaded={archivesLoaded} archiveLoading={archiveLoading} onLoadArchives={loadArchives} onMerge={startMerge} mergeDoneKey={mergeDoneKey} onBulkRestore={handleBulkRestoreNotes} onBulkPermanentDelete={handleBulkPermanentDeleteNotes} />}
           {tab === 'todos' && <TodoTab todos={visibleTodos} onAdd={handleAddTodo} onToggle={handleToggleTodo} onDelete={handleDeleteTodo} onEdit={handleEditTodo} onClearDone={handleClearDoneTodos} onBulkComplete={handleBulkCompleteTodos} onBulkDelete={handleBulkDeleteTodos}
            />}
-          {tab === 'entries' && <EntriesTab cfg={cfg} entries={displayEntries} notes={displayNotes} categories={allCategories} categoryMap={allCategoryMap} onOpenNew={openNewEntry} onEdit={openEditEntry} onDelete={handleDeleteEntry} onToggleFavorite={handleToggleFavorite} onBulkDelete={handleBulkDeleteEntries} onBulkFavorite={handleBulkFavoriteEntries} onBulkField={handleBulkFieldEntries} onRestore={handleRestoreEntry} onPermanentDelete={handlePermanentDeleteEntry} onViewSource={handleViewSourceNote} onPreviewEntry={entry => setPreviewEntryId(entry.id)} hasArchives={hasArchives} archivesLoaded={archivesLoaded} archiveLoading={archiveLoading} onLoadArchives={loadArchives} projectRecords={projects} onCreateProject={handleCreateProject} onUpdateProject={handleUpdateProject} onDeleteProject={handleDeleteProject} onWriteForProject={openNewEntryForProject} onPromoteTitle={handlePromoteTitle} onBulkRestore={handleBulkRestoreEntries} onBulkPermanentDelete={handleBulkPermanentDeleteEntries} projectGroups={projectGroups} onCreateGroup={handleCreateGroup} memos={visibleMemos} onAddMemo={handleAddMemo} onEditMemo={handleEditMemo} onDeleteMemo={handleDeleteMemo} navProject={navProject} yearEnd={yearEndYear && !yearEndCur.dismissed && yearEndItems.length > 0 ? { year: yearEndYear, items: yearEndItems } : null} onOpenYearEnd={openYearEnd} onDismissYearEnd={() => saveYearEnd({ dismissed: true })} />}
+          {tab === 'entries' && <EntriesTab cfg={cfg} entries={displayEntries} notes={displayNotes} categories={allCategories} categoryMap={allCategoryMap} onOpenNew={openNewEntry} onEdit={openEditEntry} onDelete={handleDeleteEntry} onToggleFavorite={handleToggleFavorite} onBulkDelete={handleBulkDeleteEntries} onBulkFavorite={handleBulkFavoriteEntries} onBulkField={handleBulkFieldEntries} onRestore={handleRestoreEntry} onPermanentDelete={handlePermanentDeleteEntry} onViewSource={handleViewSourceNote} onPreviewEntry={entry => setPreviewEntryId(entry.id)} hasArchives={hasArchives} archivesLoaded={archivesLoaded} archiveLoading={archiveLoading} onLoadArchives={loadArchives} projectRecords={projects} onCreateProject={handleCreateProject} onUpdateProject={handleUpdateProject} onDeleteProject={handleDeleteProject} onWriteForProject={openNewEntryForProject} onPromoteTitle={handlePromoteTitle} onBulkRestore={handleBulkRestoreEntries} onBulkPermanentDelete={handleBulkPermanentDeleteEntries} projectGroups={projectGroups} onCreateGroup={handleCreateGroup} navProject={navProject} yearEnd={yearEndYear && !yearEndCur.dismissed && yearEndItems.length > 0 ? { year: yearEndYear, items: yearEndItems } : null} onOpenYearEnd={openYearEnd} onDismissYearEnd={() => saveYearEnd({ dismissed: true })} />}
           {tab === 'settings' && (
             <div className="space-y-6">
               <div className="space-y-2.5">
@@ -6957,6 +6986,7 @@ function App() {
         onKeep={id => saveYearEnd({ kept: [...(yearEndCur.kept || []).filter(x => x !== id), id] })}
         onUnkeep={id => saveYearEnd({ kept: (yearEndCur.kept || []).filter(x => x !== id) })}
         onResult={(id, result) => handleUpdateProject(id, { result })} />
+      <MemoSheet open={memoOpen} onClose={closeMemoSheet} memos={visibleMemos} onAdd={handleAddMemo} onEdit={handleEditMemo} onDelete={handleDeleteMemo} />
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} memos={visibleMemos} projectList={buildProjectList(projects, displayEntries)} groupMap={searchGroupMap}
         entries={displayEntries} notes={displayNotes}
         onOpenProject={id => { setSearchOpen(false); setTab('entries'); setNavProject({ id, n: Date.now() }); }}

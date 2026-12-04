@@ -69,7 +69,7 @@ const E = (id, title, category) => ({ id, date: '2026-10-07', title, category, i
     assert.ok(dialogs.some(d => d.includes('기억할 것 1건') && d.includes('카테고리 2개')), dialogs.join('|'));
     assert.ok(await page.getByText(/가져왔어요 .*기억할 것 1건 · 카테고리 2개/).count() >= 1);
     await gotoMemos(page);
-    assert.ok(await page.getByText('금형 업체 담당 김과장').count() >= 1, '기타 폴더에서 바로 보임');
+    assert.ok(await page.getByText('금형 업체 담당 김과장').count() >= 1, '기억할 것 창에서 바로 보임');
   }, { seed: scenario });
 
   await test('가져오기: 직접 만든 카테고리를 쓴 일지가 "기타"로 바뀌지 않음(카테고리를 먼저 추가)', async ({ page, fake }) => {

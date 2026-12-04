@@ -234,9 +234,9 @@ const openMemos = async page => { await gotoMemos(page); await page.waitForTimeo
     assert.strictEqual(fake.get('data/memos.json').length, 1);
   }, { seed: memoSeed });
 
-  await test('메모 삭제 대기 중에도 기타 폴더의 "기억할 것" 개수가 바로 줄어듦', async ({ page }) => {
+  await test('메모 삭제 대기 중에도 기억할 것 창의 개수가 바로 줄어듦', async ({ page }) => {
     await openMemos(page);
-    const chip = () => page.getByTestId('archive-folder').filter({ hasText: '기억할 것' }).innerText();
+    const chip = () => page.getByTestId('memo-sheet').locator('span').first().innerText();
     assert.ok(/기억할 것\s*2/.test(await chip()), await chip());
     await page.locator('[aria-label="기억할 것 삭제"]').first().click();
     await page.waitForTimeout(300);

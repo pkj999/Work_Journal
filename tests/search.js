@@ -1,4 +1,4 @@
-// 기억할 것 → 업무일지 > 모아보기 > 기타 폴더로 이동, 헤더 통합 검색(기억할 것 먼저 → 프로젝트 → 일지 → 빠른 기록)
+// 기억할 것은 헤더의 [기억할 것] 창(ver.60, 자세한 건 memo-sheet.js), 헤더 통합 검색(기억할 것 먼저 → 프로젝트 → 일지 → 빠른 기록)
 const { test, summary, assert, gotoEntries, gotoTodos, gotoQuick, gotoMemos, settle, seed } = require('./lib');
 
 const day = 86400000, now = Date.now();
@@ -26,37 +26,37 @@ const type = async (page, q) => { await page.getByLabel('통합 검색어').fill
 const results = page => page.getByTestId('search-results');
 
 (async () => {
-  console.log('\n[기억할 것 → 기타 폴더]');
+  console.log('\n[기억할 것 → 헤더 창]');
 
   await test('할 일 탭에는 할 일만, 기억할 것 칸(전환 버튼)이 없음', async ({ page }) => {
     await gotoTodos(page);
-    assert.strictEqual(await page.getByRole('button', { name: /기억할 것/ }).count(), 0);
+    assert.strictEqual(await page.locator('button').filter({ hasText: /기억할 것/ }).count(), 0);
     assert.ok(await page.getByPlaceholder(/할 일/).count() >= 1);
   }, { seed: scenario });
 
-  await test('업무일지 > 모아보기의 폴더 줄: 연도 → "기타 · 기억할 것" → 폐기 순, 개수 표시', async ({ page }) => {
+  await test('업무일지 > 모아보기의 폴더 줄: 연도 → 폐기만(기타·기억할 것 폴더 없음)', async ({ page }) => {
     await gotoEntries(page); await page.getByRole('button', { name: '모아보기' }).click(); await page.waitForTimeout(300);
     const t = (await page.getByTestId('archive-folder').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim());
-    assert.deepStrictEqual(t, [`${Y}년 1`, '기타 · 기억할 것 3', '폐기 1']);
+    assert.deepStrictEqual(t, [`${Y}년 1`, '폐기 1']);
+    assert.strictEqual(await page.locator('text=기타(기억할 것)').count(), 0);
   }, { seed: scenario });
 
-  await test('기타 폴더를 열면 지금의 기억할 것 화면 그대로(입력칸·목록·태그 검색), 추가하면 저장됨', async ({ page, fake }) => {
+  await test('헤더 [기억할 것] 창: 기존 화면 그대로(입력칸·목록·태그 검색), 추가하면 저장됨', async ({ page, fake }) => {
     await gotoMemos(page);
-    const panel = page.getByTestId('archive-panel');
+    const panel = page.getByTestId('memo-sheet');
     assert.ok((await panel.innerText()).includes('지게차 구역 출입 전 무전 확인'));
     assert.strictEqual(await panel.locator('[aria-label="기억할 것 삭제"]').count(), 3);
-    const box = panel.locator('textarea, input').first();
+    const box = panel.locator('textarea').first();
     await box.fill('새로 기억할 것');
     await box.press('Enter'); await settle(page);
-    if (!fake.get('data/memos.json').some(m => m.text === '새로 기억할 것')) { await panel.getByRole('button', { name: /추가|저장/ }).first().click(); await settle(page); }
     assert.ok(fake.get('data/memos.json').some(m => m.text === '새로 기억할 것'));
   }, { seed: scenario });
 
-  await test('일지·프로젝트가 하나도 없어도 기타 폴더로 기억할 것을 쓸 수 있음', async ({ page }) => {
+  await test('일지·프로젝트가 하나도 없어도 헤더 창으로 기억할 것을 쓸 수 있음', async ({ page }) => {
     await gotoEntries(page); await page.getByRole('button', { name: '모아보기' }).click(); await page.waitForTimeout(300);
     assert.ok(await page.locator('text=아직 모아볼 일지가 없어요.').count() === 1);
-    await page.getByTestId('archive-folder').filter({ hasText: '기억할 것' }).click();
-    assert.ok(await page.locator('text=아직 기억할 것이 없어요.').count() === 1);
+    await gotoMemos(page);
+    assert.ok(await page.getByTestId('memo-sheet').locator('text=아직 기억할 것이 없어요.').count() === 1);
   }, { seed: () => { const d = seed(); d['data/entries.json'] = []; d['data/memos.json'] = []; return d; } });
 
   console.log('\n[통합 검색]');
