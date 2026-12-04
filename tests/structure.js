@@ -196,7 +196,7 @@ console.log('\n[5단계: 소스 구조 규칙 — 정적 검사]');
     await page.getByRole('button', { name: /휴지통/ }).first().click(); await page.waitForTimeout(300); await audit(page, '일지 휴지통');
     await page.getByRole('button', { name: '목록으로' }).click(); await page.waitForTimeout(300);
     await page.getByRole('button', { name: '새 일지 작성' }).click(); await page.waitForTimeout(400);
-    await page.getByRole('button', { name: '항목 추가' }).click(); await page.getByRole('button', { name: '링크 추가' }).click(); await page.waitForTimeout(200);
+    await page.getByRole('button', { name: '항목 추가' }).click(); await page.getByTestId('form-extra-toggle').click(); await page.getByRole('button', { name: '링크 추가' }).click(); await page.waitForTimeout(200);
     await audit(page, '일지 작성 창(항목·링크 삭제 포함)');
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     await goTab(page, '설정'); await page.waitForTimeout(400); await audit(page, '설정');

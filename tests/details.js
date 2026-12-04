@@ -1,8 +1,9 @@
-// 문제·해결·배운 점 칸 접기: 처음엔 접혀 있고, 내용이 있으면 열린 채로 시작하며, 저장 데이터는 달라지지 않음
+// 문제·해결·배운 점 칸 접기([더보기] 안, ver.61): 처음엔 접혀 있고, 내용이 있으면 열린 채로 시작하며, 저장 데이터는 달라지지 않음
 const { test, summary, assert, gotoEntries, gotoQuick, settle, seed } = require('./lib');
 
 const form = page => page.locator('form').first();
-const expandBtn = page => form(page).getByRole('button', { name: /문제·해결·배운 점 추가/ });
+const expandBtn = page => form(page).getByTestId('form-extra-toggle'); // ver.61부터 [더보기] 한 줄 안에 문제·해결·배운 점이 있음
+const isOpen = async page => (await expandBtn(page).getAttribute('aria-expanded')) === 'true';
 const openNew = async page => { await gotoEntries(page); await page.getByRole('button', { name: '새 일지 작성' }).click(); await page.waitForTimeout(500); };
 const search = async (page, q) => { await page.getByPlaceholder('업무명, 내용, 문제해결, 태그 검색…').fill(q); await page.waitForTimeout(400); };
 const openEdit = async (page, title) => { await gotoEntries(page); await search(page, title); await page.locator('[aria-label="일지 수정"]').first().click(); await page.waitForTimeout(500); };
@@ -18,11 +19,11 @@ const withDetails = () => {
 (async () => {
   console.log('\n[문제·해결·배운 점 접기]');
 
-  await test('새 일지: 문제/해결/배운 점 칸은 접혀 있고 [추가] 버튼만 보임, 개요·핵심내용은 그대로 보임', async ({ page }) => {
+  await test('새 일지: 문제/해결/배운 점 칸은 [더보기] 안에 접혀 있음, 개요·핵심내용은 그대로 보임', async ({ page }) => {
     await openNew(page);
     assert.strictEqual(await form(page).locator(PROB).count(), 0);
     assert.strictEqual(await form(page).locator(LESSON).count(), 0);
-    assert.strictEqual(await expandBtn(page).count(), 1);
+    assert.strictEqual(await isOpen(page), false);
     assert.ok(await form(page).getByPlaceholder('한 일을 입력하세요').count() >= 1);
     assert.ok(await form(page).getByPlaceholder('예: 사외에서 접수된 불량 건, ○○팀 요청으로 시작됨 등').count() === 1);
   });
@@ -40,11 +41,11 @@ const withDetails = () => {
     for (const k of ['problem', 'solution', 'lesson']) assert.ok(k in e, k + ' 키가 있어야 함(저장 형식 유지)');
   });
 
-  await test('[추가]를 누르면 세 칸이 나타나고 버튼은 사라짐, 쓴 내용이 그대로 저장됨', async ({ page, fake }) => {
+  await test('[더보기]를 누르면 세 칸이 나타나고 펼친 표시로 바뀜, 쓴 내용이 그대로 저장됨', async ({ page, fake }) => {
     await openNew(page);
     await form(page).getByPlaceholder('예: ○○ 설비 트러블슈팅 대응').fill('문제 있는 일');
     await expandBtn(page).click();
-    assert.strictEqual(await expandBtn(page).count(), 0);
+    assert.strictEqual(await isOpen(page), true);
     await form(page).locator(PROB).fill('장비가 멈춤');
     await form(page).getByPlaceholder('어떻게 해결했나요?').fill('재부팅');
     await form(page).locator(LESSON).fill('로그부터 보자');
@@ -56,20 +57,20 @@ const withDetails = () => {
 
   await test('문제/해결이 있는 기존 일지를 수정으로 열면 펼쳐진 채로 내용이 보임(숨겨지지 않음)', async ({ page }) => {
     await openEdit(page, '프로젝트B');
-    assert.strictEqual(await expandBtn(page).count(), 0);
+    assert.strictEqual(await isOpen(page), true);
     assert.strictEqual(await form(page).locator(PROB).inputValue(), 'p');
     assert.strictEqual(await form(page).getByPlaceholder('어떻게 해결했나요?').inputValue(), 's');
   }, { seed: withDetails });
 
   await test('배운 점만 있는 기존 일지도 펼쳐진 채로 열림', async ({ page }) => {
     await openEdit(page, '프로젝트C');
-    assert.strictEqual(await expandBtn(page).count(), 0);
+    assert.strictEqual(await isOpen(page), true);
     assert.strictEqual(await form(page).locator(LESSON).inputValue(), '교훈만 있음');
   }, { seed: withDetails });
 
   await test('내용 없는 기존 일지를 수정으로 열면 접힌 채로, 저장해도 데이터 변화 없음', async ({ page, fake }) => {
     await openEdit(page, '프로젝트D');
-    assert.strictEqual(await expandBtn(page).count(), 1);
+    assert.strictEqual(await isOpen(page), false);
     await page.getByRole('button', { name: '수정 저장' }).click();
     await settle(page);
     const e = fake.get('data/entries.json').find(x => x.id === 'e4');
@@ -86,13 +87,13 @@ const withDetails = () => {
 
   await test('A(내용 있음) 수정을 닫고 D(내용 없음)를 열면 접힘 상태가 D 기준으로 다시 정해짐', async ({ page }) => {
     await openEdit(page, '프로젝트B');
-    assert.strictEqual(await expandBtn(page).count(), 0);
+    assert.strictEqual(await isOpen(page), true);
     await page.getByRole('button', { name: '취소' }).click();
     await page.waitForTimeout(300);
     await search(page, '프로젝트D');
     await page.locator('[aria-label="일지 수정"]').first().click();
     await page.waitForTimeout(500);
-    assert.strictEqual(await expandBtn(page).count(), 1);
+    assert.strictEqual(await isOpen(page), false);
   }, { seed: withDetails });
 
   await test('임시저장(작성 중 내용) 복원: 문제를 쓰다 닫았다 "이어서"를 누르면 펼쳐진 채로 복원', async ({ page, dialogs, setDialogAnswer }) => {
@@ -107,7 +108,7 @@ const withDetails = () => {
     await page.getByRole('button', { name: '새 일지 작성' }).click();
     await page.waitForTimeout(600);
     assert.ok(dialogs.some(d => d.includes('작성 중이던')), '이어쓰기 확인창이 떠야 함');
-    assert.strictEqual(await expandBtn(page).count(), 0);
+    assert.strictEqual(await isOpen(page), true);
     assert.strictEqual(await form(page).locator(PROB).inputValue(), '쓰다 만 문제');
   });
 
@@ -117,7 +118,7 @@ const withDetails = () => {
     await page.getByRole('button', { name: /일지로 정리하기/ }).last().click();
     await page.waitForTimeout(500);
     assert.strictEqual(await form(page).getByPlaceholder('예: 사외에서 접수된 불량 건, ○○팀 요청으로 시작됨 등').inputValue(), '노트 하나');
-    assert.strictEqual(await expandBtn(page).count(), 1);
+    assert.strictEqual(await isOpen(page), false);
   });
 
   await test('접힌 상태에서도 강조(개요) 기능과 Ctrl+B가 정상 동작', async ({ page }) => {
@@ -131,7 +132,7 @@ const withDetails = () => {
     assert.strictEqual(await ta.inputValue(), '가나다 ==라마바==');
   });
 
-  await test('모바일(390px): [추가] 버튼이 화면 안에 들어오고 가로 스크롤 없음, 누르면 칸이 펼쳐져 저장 버튼은 계속 보임', async ({ page }) => {
+  await test('모바일(390px): [더보기] 줄이 화면 안에 들어오고 가로 스크롤 없음, 누르면 칸이 펼쳐져 저장 버튼은 계속 보임', async ({ page }) => {
     await openNew(page);
     const b = expandBtn(page);
     await b.scrollIntoViewIfNeeded();
@@ -143,7 +144,7 @@ const withDetails = () => {
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0);
   }, { viewport: { width: 390, height: 844 } });
 
-  await test('다크 모드에서도 [추가] 버튼이 보임(테두리/글자 대비)', async ({ page }) => {
+  await test('다크 모드에서도 [더보기] 줄이 보임(테두리/글자 대비)', async ({ page }) => {
     await openNew(page);
     const c = await expandBtn(page).evaluate(el => getComputedStyle(el).color);
     const light = c.startsWith('oklch') ? parseFloat(c.match(/oklch\(([\d.]+)/)[1]) > 0.55 : c.match(/\d+/g).map(Number)[0] > 120;

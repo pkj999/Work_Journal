@@ -225,7 +225,7 @@ const DatabaseIcon = mkIcon('database');
 const FileSpreadsheet = mkIcon('file-spreadsheet');
 const Upload = mkIcon('upload');
 const BookmarkIcon = mkIcon('bookmark');
-const APP_VERSION = 'ver.60 · 2026.12.04';
+const APP_VERSION = 'ver.61 · 2026.12.04';
 const CONFIG_KEY = 'workjournal.ghconfig.v1';
 const THEME_KEY = 'workjournal.theme.v1';
 const PATH_ENTRIES = 'data/entries.json';
@@ -4473,6 +4473,21 @@ function sameDraftContent(formA, imgsA, formB, imgsB) {
     return false;
   }
 }
+function hasMoreFormContent(f) {
+  return !!(f && (f.problem || f.solution || f.lesson || (f.dataPath || '').trim() || (f.links || []).some(l => (l.url || '').trim())));
+}
+function formExtraSummary(f, categories) {
+  const cat = ((categories || CATEGORIES).find(c => c.id === f.category) || {
+    label: f.category
+  }).label;
+  const parts = [`카테고리 ${cat}`];
+  const det = [f.problem && '문제', f.solution && '해결', f.lesson && '배운 점'].filter(Boolean);
+  if (det.length) parts.push(`${det.join('·')} 있음`);
+  const n = (f.links || []).filter(l => (l.url || '').trim()).length;
+  if (n) parts.push(`링크 ${n}`);
+  if ((f.dataPath || '').trim()) parts.push('자료 경로 있음');
+  return parts.join(' · ');
+}
 function EntryFormModal({
   open,
   initial,
@@ -4494,7 +4509,6 @@ function EntryFormModal({
   const [keepImages, setKeepImages] = useState([]);
   const [newFiles, setNewFiles] = useState([]);
   const [draftRestored, setDraftRestored] = useState(false);
-  const [showDetails, setShowDetails] = useState(false);
   const [showExtra, setShowExtra] = useState(false);
   const firstFieldRef = useRef(null);
   const photoInputRef = useRef(null);
@@ -4586,7 +4600,7 @@ function EntryFormModal({
       setForm(draft.form);
       setKeepImages(draft.keepImages || baseImages);
       setDraftRestored(true);
-      setShowDetails(!!(draft.form.problem || draft.form.solution || draft.form.lesson));
+      setShowExtra(hasMoreFormContent(draft.form));
     } else {
       if (draft) {
         try {
@@ -4595,7 +4609,7 @@ function EntryFormModal({
       }
       setForm(baseForm);
       setKeepImages(baseImages);
-      setShowDetails(!!(baseForm.problem || baseForm.solution || baseForm.lesson));
+      setShowExtra(hasMoreFormContent(baseForm));
     }
   }, [open, initial, prefillNote, presetProject]);
   useEffect(() => {
@@ -4844,124 +4858,7 @@ function EntryFormModal({
     })),
     placeholder: "예: 사외에서 접수된 불량 건, ○○팀 요청으로 시작됨 등",
     className: "w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none"
-  }), !showDetails ? React.createElement("button", {
-    type: "button",
-    onClick: () => setShowDetails(true),
-    className: "w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-[12px] font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 active:scale-[0.99] transition-all"
-  }, React.createElement(Plus, {
-    size: 12
-  }), " 문제·해결·배운 점 추가 ", React.createElement("span", {
-    className: "font-normal text-slate-500 dark:text-slate-400"
-  }, "(있을 때만)")) : React.createElement(React.Fragment, null, React.createElement("div", {
-    className: "grid grid-cols-1 sm:grid-cols-2 gap-3"
-  }, React.createElement(EmphTextarea, {
-    label: "발생 문제",
-    rows: 3,
-    value: form.problem,
-    onValueChange: v => setForm(f => ({
-      ...f,
-      problem: v
-    })),
-    placeholder: "어떤 문제가 있었나요?",
-    className: "w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none"
-  }), React.createElement(EmphTextarea, {
-    label: "해결 과정",
-    rows: 3,
-    value: form.solution,
-    onValueChange: v => setForm(f => ({
-      ...f,
-      solution: v
-    })),
-    placeholder: "어떻게 해결했나요?",
-    className: "w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none"
-  })), React.createElement(EmphTextarea, {
-    label: React.createElement(React.Fragment, null, React.createElement(Lightbulb, {
-      size: 12
-    }), " 배운 점"),
-    rows: 2,
-    value: form.lesson,
-    onValueChange: v => setForm(f => ({
-      ...f,
-      lesson: v
-    })),
-    placeholder: "이 경험에서 얻은 인사이트를 적어보세요",
-    className: "w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none"
-  })), React.createElement("div", null, React.createElement("label", {
-    className: "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
-  }, React.createElement(Link2, {
-    size: 12
-  }), " 참고 링크"), React.createElement("div", {
-    className: "space-y-1.5"
-  }, form.links.map((l, idx) => React.createElement("div", {
-    key: idx,
-    className: "flex items-center gap-1.5"
-  }, React.createElement("input", {
-    type: "text",
-    value: l.label,
-    onChange: e => updateLink(idx, 'label', e.target.value),
-    placeholder: "이름(선택)",
-    className: "w-24 shrink-0 px-2 py-1.5 rounded-md text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-  }), React.createElement("input", {
-    type: "url",
-    value: l.url,
-    onChange: e => updateLink(idx, 'url', e.target.value),
-    placeholder: "https://…",
-    className: "flex-1 min-w-0 px-2.5 py-1.5 rounded-md text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-  }), React.createElement(IconButton, {
-    label: "링크 삭제",
-    tone: "danger",
-    onClick: () => removeLink(idx)
-  }, React.createElement(X, {
-    size: 16
-  }))))), React.createElement(TextAction, {
-    icon: Plus,
-    onClick: addLink,
-    className: "mt-0.5 -ml-2"
-  }, "링크 추가")), React.createElement("div", null, React.createElement("button", {
-    type: "button",
-    onClick: () => setShowExtra(v => !v),
-    "aria-expanded": showExtra,
-    "data-testid": "form-extra-toggle",
-    className: "w-full min-h-10 inline-flex items-center gap-1.5 px-1 rounded-md text-left text-[12px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-  }, React.createElement(ChevronDown, {
-    size: 12,
-    className: showExtra ? 'rotate-180 transition-transform' : 'transition-transform'
-  }), "카테고리·자료 경로", React.createElement("span", {
-    className: "font-normal text-slate-500 dark:text-slate-400 truncate min-w-0"
-  }, "· ", ((categories || CATEGORIES).find(c => c.id === form.category) || {
-    label: form.category
-  }).label, form.dataPath.trim() ? ' · 자료 경로 있음' : '')), showExtra && React.createElement("div", {
-    className: "space-y-4 mt-2"
-  }, React.createElement("div", null, React.createElement("label", {
-    className: "block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
-  }, "카테고리"), React.createElement("select", {
-    value: form.category,
-    onChange: e => setForm(f => ({
-      ...f,
-      category: e.target.value
-    })),
-    className: "w-full px-2.5 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
-  }, (categories || CATEGORIES).map(c => React.createElement("option", {
-    key: c.id,
-    value: c.id
-  }, c.label)))), React.createElement("div", null, React.createElement("label", {
-    className: "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
-  }, React.createElement(CopyIcon, {
-    size: 12
-  }), " 자료 경로 ", React.createElement("span", {
-    className: "text-slate-500 dark:text-slate-400 font-normal"
-  }, "(사내망 등, 클릭 대신 복사해서 씀)")), React.createElement("input", {
-    type: "text",
-    value: form.dataPath,
-    onChange: e => setForm(f => ({
-      ...f,
-      dataPath: e.target.value
-    })),
-    placeholder: "예: \\\\나스서버\\폴더\\파일명.jpg",
-    className: "w-full px-3 py-2 rounded-lg text-[13px] font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-  }), React.createElement("p", {
-    className: "text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed"
-  }, "사내망 경로는 클릭해서 안 열리는 경우가 많아서, 카드에서 버튼으로 복사한 뒤 탐색기 주소창에 붙여넣는 방식이에요.")))), React.createElement("div", null, React.createElement("label", {
+  }), React.createElement("div", null, React.createElement("label", {
     className: "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
   }, React.createElement(ImageIcon, {
     size: 12
@@ -5019,7 +4916,121 @@ function EntryFormModal({
     multiple: true,
     className: "hidden",
     onChange: handlePhotoFiles
-  })))), React.createElement("div", {
+  }))), React.createElement("div", null, React.createElement("button", {
+    type: "button",
+    onClick: () => setShowExtra(v => !v),
+    "aria-expanded": showExtra,
+    "data-testid": "form-extra-toggle",
+    className: "w-full min-h-10 flex items-start gap-1.5 px-1 py-1.5 rounded-md text-left text-[12px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+  }, React.createElement(ChevronDown, {
+    size: 12,
+    className: showExtra ? 'mt-0.5 shrink-0 rotate-180 transition-transform' : 'mt-0.5 shrink-0 transition-transform'
+  }), React.createElement("span", {
+    className: "min-w-0"
+  }, React.createElement("span", {
+    className: "block"
+  }, "더보기 ", React.createElement("span", {
+    className: "font-normal text-slate-500 dark:text-slate-400"
+  }, "— 문제·해결·배운 점, 참고 링크, 카테고리, 자료 경로")), React.createElement("span", {
+    className: "block font-normal text-[11px] text-slate-500 dark:text-slate-400",
+    "data-testid": "form-extra-summary"
+  }, formExtraSummary(form, categories)))), showExtra && React.createElement("div", {
+    className: "space-y-4 mt-2"
+  }, React.createElement("div", {
+    className: "grid grid-cols-1 sm:grid-cols-2 gap-3"
+  }, React.createElement(EmphTextarea, {
+    label: "발생 문제",
+    rows: 3,
+    value: form.problem,
+    onValueChange: v => setForm(f => ({
+      ...f,
+      problem: v
+    })),
+    placeholder: "어떤 문제가 있었나요?",
+    className: "w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none"
+  }), React.createElement(EmphTextarea, {
+    label: "해결 과정",
+    rows: 3,
+    value: form.solution,
+    onValueChange: v => setForm(f => ({
+      ...f,
+      solution: v
+    })),
+    placeholder: "어떻게 해결했나요?",
+    className: "w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none"
+  })), React.createElement(EmphTextarea, {
+    label: React.createElement(React.Fragment, null, React.createElement(Lightbulb, {
+      size: 12
+    }), " 배운 점"),
+    rows: 2,
+    value: form.lesson,
+    onValueChange: v => setForm(f => ({
+      ...f,
+      lesson: v
+    })),
+    placeholder: "이 경험에서 얻은 인사이트를 적어보세요",
+    className: "w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none"
+  }), React.createElement("div", null, React.createElement("label", {
+    className: "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
+  }, React.createElement(Link2, {
+    size: 12
+  }), " 참고 링크"), React.createElement("div", {
+    className: "space-y-1.5"
+  }, form.links.map((l, idx) => React.createElement("div", {
+    key: idx,
+    className: "flex items-center gap-1.5"
+  }, React.createElement("input", {
+    type: "text",
+    value: l.label,
+    onChange: e => updateLink(idx, 'label', e.target.value),
+    placeholder: "이름(선택)",
+    className: "w-24 shrink-0 px-2 py-1.5 rounded-md text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+  }), React.createElement("input", {
+    type: "url",
+    value: l.url,
+    onChange: e => updateLink(idx, 'url', e.target.value),
+    placeholder: "https://…",
+    className: "flex-1 min-w-0 px-2.5 py-1.5 rounded-md text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+  }), React.createElement(IconButton, {
+    label: "링크 삭제",
+    tone: "danger",
+    onClick: () => removeLink(idx)
+  }, React.createElement(X, {
+    size: 16
+  }))))), React.createElement(TextAction, {
+    icon: Plus,
+    onClick: addLink,
+    className: "mt-0.5 -ml-2"
+  }, "링크 추가")), React.createElement("div", null, React.createElement("label", {
+    className: "block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
+  }, "카테고리"), React.createElement("select", {
+    value: form.category,
+    onChange: e => setForm(f => ({
+      ...f,
+      category: e.target.value
+    })),
+    className: "w-full px-2.5 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+  }, (categories || CATEGORIES).map(c => React.createElement("option", {
+    key: c.id,
+    value: c.id
+  }, c.label)))), React.createElement("div", null, React.createElement("label", {
+    className: "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"
+  }, React.createElement(CopyIcon, {
+    size: 12
+  }), " 자료 경로 ", React.createElement("span", {
+    className: "text-slate-500 dark:text-slate-400 font-normal"
+  }, "(사내망 등, 클릭 대신 복사해서 씀)")), React.createElement("input", {
+    type: "text",
+    value: form.dataPath,
+    onChange: e => setForm(f => ({
+      ...f,
+      dataPath: e.target.value
+    })),
+    placeholder: "예: \\\\나스서버\\폴더\\파일명.jpg",
+    className: "w-full px-3 py-2 rounded-lg text-[13px] font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+  }), React.createElement("p", {
+    className: "text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed"
+  }, "사내망 경로는 클릭해서 안 열리는 경우가 많아서, 카드에서 버튼으로 복사한 뒤 탐색기 주소창에 붙여넣는 방식이에요."))))), React.createElement("div", {
     className: "flex items-center justify-end gap-2 px-5 sm:px-6 py-4 border-t border-slate-200 dark:border-slate-800 shrink-0"
   }, React.createElement("button", {
     type: "button",

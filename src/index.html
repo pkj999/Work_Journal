@@ -263,7 +263,7 @@ const BookmarkIcon = mkIcon('bookmark');
 =========================================================== */
 // 지금 보고 있는 화면이 최신 배포본인지 헷갈릴 때(캐시 문제 등) 설정 탭 맨 아래에서 확인하는 용도.
 // index.html/sw.js를 의미 있게 바꿀 때마다 이 값도 같이 올려주세요.
-const APP_VERSION = 'ver.60 · 2026.12.04';
+const APP_VERSION = 'ver.61 · 2026.12.04';
 const CONFIG_KEY = 'workjournal.ghconfig.v1';
 const THEME_KEY = 'workjournal.theme.v1';
 const PATH_ENTRIES = 'data/entries.json';
@@ -3308,6 +3308,21 @@ function sameDraftContent(formA, imgsA, formB, imgsB) {
   try { return norm(formA, imgsA) === norm(formB, imgsB); } catch (e) { return false; }
 }
 
+// 작성 폼 [더보기] 안의 칸(ver.61): 문제·해결·배운 점, 참고 링크, 카테고리, 자료 경로
+// 수정·이어쓰기로 열 때 이 칸들에 쓴 내용이 있으면 펼친 채로 시작함(카테고리는 늘 값이 있어서 제외)
+function hasMoreFormContent(f) {
+  return !!(f && (f.problem || f.solution || f.lesson || (f.dataPath || '').trim() || (f.links || []).some(l => (l.url || '').trim())));
+}
+function formExtraSummary(f, categories) {
+  const cat = ((categories || CATEGORIES).find(c => c.id === f.category) || { label: f.category }).label;
+  const parts = [`카테고리 ${cat}`];
+  const det = [f.problem && '문제', f.solution && '해결', f.lesson && '배운 점'].filter(Boolean);
+  if (det.length) parts.push(`${det.join('·')} 있음`);
+  const n = (f.links || []).filter(l => (l.url || '').trim()).length;
+  if (n) parts.push(`링크 ${n}`);
+  if ((f.dataPath || '').trim()) parts.push('자료 경로 있음');
+  return parts.join(' · ');
+}
 function EntryFormModal({ open, initial, prefillNote, presetProject, cfg, existingProjects, projectList, projectHints, onCreateProject, existingTags, recentTags, categories, onClose, onSave }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -3315,7 +3330,6 @@ function EntryFormModal({ open, initial, prefillNote, presetProject, cfg, existi
   const [newFiles, setNewFiles] = useState([]);
   const [draftRestored, setDraftRestored] = useState(false);
   // 문제/해결/배운 점은 "있을 때만" 쓰는 칸이라 처음엔 접어 둠(단발성 일까지 다 채우라는 압박을 줄이려고). 이미 내용이 있으면 열린 채로 시작
-  const [showDetails, setShowDetails] = useState(false);
   // 카테고리·자료 경로는 자주 안 바꾸는 칸이라 접어 둠(접힌 줄에 지금 값을 보여줌). 열 때마다 접힌 채로 시작
   const [showExtra, setShowExtra] = useState(false);
   const firstFieldRef = useRef(null);
@@ -3381,12 +3395,12 @@ function EntryFormModal({ open, initial, prefillNote, presetProject, cfg, existi
       setForm(draft.form);
       setKeepImages(draft.keepImages || baseImages);
       setDraftRestored(true);
-      setShowDetails(!!(draft.form.problem || draft.form.solution || draft.form.lesson));
+      setShowExtra(hasMoreFormContent(draft.form));
     } else {
       if (draft) { try { localStorage.removeItem(draftKeyRef.current); } catch (e) {} }
       setForm(baseForm);
       setKeepImages(baseImages);
-      setShowDetails(!!(baseForm.problem || baseForm.solution || baseForm.lesson));
+      setShowExtra(hasMoreFormContent(baseForm));
     }
   }, [open, initial, prefillNote, presetProject]);
 
@@ -3529,68 +3543,6 @@ function EntryFormModal({ open, initial, prefillNote, presetProject, cfg, existi
           <EmphTextarea label="내용" rows={2} value={form.overview} onValueChange={v => setForm(f => ({ ...f, overview: v }))} placeholder="예: 사외에서 접수된 불량 건, ○○팀 요청으로 시작됨 등"
             className="w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none" />
 
-          {!showDetails ? (
-            <button type="button" onClick={() => setShowDetails(true)}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-[12px] font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 active:scale-[0.99] transition-all">
-              <Plus size={12} /> 문제·해결·배운 점 추가 <span className="font-normal text-slate-500 dark:text-slate-400">(있을 때만)</span>
-            </button>
-          ) : (
-            <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <EmphTextarea label="발생 문제" rows={3} value={form.problem} onValueChange={v => setForm(f => ({ ...f, problem: v }))} placeholder="어떤 문제가 있었나요?"
-              className="w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none" />
-            <EmphTextarea label="해결 과정" rows={3} value={form.solution} onValueChange={v => setForm(f => ({ ...f, solution: v }))} placeholder="어떻게 해결했나요?"
-              className="w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none" />
-          </div>
-
-          <EmphTextarea label={<><Lightbulb size={12} /> 배운 점</>} rows={2} value={form.lesson} onValueChange={v => setForm(f => ({ ...f, lesson: v }))} placeholder="이 경험에서 얻은 인사이트를 적어보세요"
-            className="w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none" />
-            </>
-          )}
-
-          <div>
-            <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"><Link2 size={12} /> 참고 링크</label>
-            <div className="space-y-1.5">
-              {form.links.map((l, idx) => (
-                <div key={idx} className="flex items-center gap-1.5">
-                  <input type="text" value={l.label} onChange={e => updateLink(idx, 'label', e.target.value)} placeholder="이름(선택)"
-                    className="w-24 shrink-0 px-2 py-1.5 rounded-md text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
-                  <input type="url" value={l.url} onChange={e => updateLink(idx, 'url', e.target.value)} placeholder="https://…"
-                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
-                  <IconButton label="링크 삭제" tone="danger" onClick={() => removeLink(idx)}><X size={16} /></IconButton>
-                </div>
-              ))}
-            </div>
-            <TextAction icon={Plus} onClick={addLink} className="mt-0.5 -ml-2">링크 추가</TextAction>
-          </div>
-
-          <div>
-            <button type="button" onClick={() => setShowExtra(v => !v)} aria-expanded={showExtra} data-testid="form-extra-toggle"
-              className="w-full min-h-10 inline-flex items-center gap-1.5 px-1 rounded-md text-left text-[12px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
-              <ChevronDown size={12} className={showExtra ? 'rotate-180 transition-transform' : 'transition-transform'} />
-              카테고리·자료 경로
-              <span className="font-normal text-slate-500 dark:text-slate-400 truncate min-w-0">· {((categories || CATEGORIES).find(c => c.id === form.category) || { label: form.category }).label}{form.dataPath.trim() ? ' · 자료 경로 있음' : ''}</span>
-            </button>
-            {showExtra && (
-            <div className="space-y-4 mt-2">
-              <div>
-                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">카테고리</label>
-                <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
-                  className="w-full px-2.5 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
-                  {(categories || CATEGORIES).map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
-                </select>
-              </div>
-            <div>
-              <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"><CopyIcon size={12} /> 자료 경로 <span className="text-slate-500 dark:text-slate-400 font-normal">(사내망 등, 클릭 대신 복사해서 씀)</span></label>
-              <input type="text" value={form.dataPath} onChange={e => setForm(f => ({ ...f, dataPath: e.target.value }))} placeholder="예: \\나스서버\폴더\파일명.jpg"
-                className="w-full px-3 py-2 rounded-lg text-[13px] font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">사내망 경로는 클릭해서 안 열리는 경우가 많아서, 카드에서 버튼으로 복사한 뒤 탐색기 주소창에 붙여넣는 방식이에요.</p>
-            </div>
-
-            </div>
-            )}
-          </div>
-
           <div>
             <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"><ImageIcon size={12} /> 사진 {totalImages > 0 && `(${totalImages}/4)`}</label>
             <div className="flex items-center gap-2 flex-wrap">
@@ -3616,6 +3568,59 @@ function EntryFormModal({ open, initial, prefillNote, presetProject, cfg, existi
               </button>
               <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handlePhotoFiles} />
             </div>
+          </div>
+          <div>
+            <button type="button" onClick={() => setShowExtra(v => !v)} aria-expanded={showExtra} data-testid="form-extra-toggle"
+              className="w-full min-h-10 flex items-start gap-1.5 px-1 py-1.5 rounded-md text-left text-[12px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
+              <ChevronDown size={12} className={showExtra ? 'mt-0.5 shrink-0 rotate-180 transition-transform' : 'mt-0.5 shrink-0 transition-transform'} />
+              <span className="min-w-0">
+                <span className="block">더보기 <span className="font-normal text-slate-500 dark:text-slate-400">— 문제·해결·배운 점, 참고 링크, 카테고리, 자료 경로</span></span>
+                <span className="block font-normal text-[11px] text-slate-500 dark:text-slate-400" data-testid="form-extra-summary">{formExtraSummary(form, categories)}</span>
+              </span>
+            </button>
+            {showExtra && (
+            <div className="space-y-4 mt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <EmphTextarea label="발생 문제" rows={3} value={form.problem} onValueChange={v => setForm(f => ({ ...f, problem: v }))} placeholder="어떤 문제가 있었나요?"
+              className="w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none" />
+            <EmphTextarea label="해결 과정" rows={3} value={form.solution} onValueChange={v => setForm(f => ({ ...f, solution: v }))} placeholder="어떻게 해결했나요?"
+              className="w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none" />
+          </div>
+
+          <EmphTextarea label={<><Lightbulb size={12} /> 배운 점</>} rows={2} value={form.lesson} onValueChange={v => setForm(f => ({ ...f, lesson: v }))} placeholder="이 경험에서 얻은 인사이트를 적어보세요"
+            className="w-full px-3 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none" />
+          <div>
+            <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"><Link2 size={12} /> 참고 링크</label>
+            <div className="space-y-1.5">
+              {form.links.map((l, idx) => (
+                <div key={idx} className="flex items-center gap-1.5">
+                  <input type="text" value={l.label} onChange={e => updateLink(idx, 'label', e.target.value)} placeholder="이름(선택)"
+                    className="w-24 shrink-0 px-2 py-1.5 rounded-md text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
+                  <input type="url" value={l.url} onChange={e => updateLink(idx, 'url', e.target.value)} placeholder="https://…"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
+                  <IconButton label="링크 삭제" tone="danger" onClick={() => removeLink(idx)}><X size={16} /></IconButton>
+                </div>
+              ))}
+            </div>
+            <TextAction icon={Plus} onClick={addLink} className="mt-0.5 -ml-2">링크 추가</TextAction>
+          </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">카테고리</label>
+                <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
+                  className="w-full px-2.5 py-2 rounded-lg text-[13px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                  {(categories || CATEGORIES).map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                </select>
+              </div>
+            <div>
+              <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5"><CopyIcon size={12} /> 자료 경로 <span className="text-slate-500 dark:text-slate-400 font-normal">(사내망 등, 클릭 대신 복사해서 씀)</span></label>
+              <input type="text" value={form.dataPath} onChange={e => setForm(f => ({ ...f, dataPath: e.target.value }))} placeholder="예: \\나스서버\폴더\파일명.jpg"
+                className="w-full px-3 py-2 rounded-lg text-[13px] font-mono bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">사내망 경로는 클릭해서 안 열리는 경우가 많아서, 카드에서 버튼으로 복사한 뒤 탐색기 주소창에 붙여넣는 방식이에요.</p>
+            </div>
+
+            </div>
+            )}
           </div>
         </div>
 

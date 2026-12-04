@@ -64,6 +64,7 @@ const tooSmall = (list, min = 40) => list.filter(b => b.w < min || b.h < min);
     assert.ok(l.every(b => b.h >= 40), JSON.stringify(l));
     await page.getByRole('button', { name: '새 일지 작성' }).click();
     await page.waitForTimeout(400);
+    await page.getByTestId('form-extra-toggle').click(); await page.waitForTimeout(200); // 링크 추가는 [더보기] 안(ver.61)
     const add = await sizes(page, 'button:has-text("항목 추가"), button:has-text("링크 추가")');
     assert.ok(add.length === 2 && add.every(b => b.h >= 40), JSON.stringify(add));
   }, { viewport: { width: 390, height: 844 } });
