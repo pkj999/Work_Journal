@@ -4,7 +4,7 @@
   "description": "업무일지 index.html을 실제 브라우저(Playwright)로 돌려서 확인하는 회귀 테스트",
   "scripts": {
     "pretest": "node ../tools/build.js --check",
-    "test": "node emph-unit.js && node baseline.js && node bulk.js && node bulk2.js && node emph-ui.js && node details.js && node views.js && node safety.js && node rules-readability.js && node layout.js && node wording.js && node structure.js && node collect.js && node tags.js && node tagmgr.js && node projects.js && node draft.js && node sticky-removed.js && node merge.js && node trashbulk.js && node archive.js && node search.js && node yearend.js && node backup.js && node entries-top.js && node marks.js && node grouping.js && node settings-advanced.js && node memo-sheet.js && node build.js"
+    "test": "node emph-unit.js && node baseline.js && node bulk.js && node bulk2.js && node emph-ui.js && node details.js && node views.js && node safety.js && node rules-readability.js && node layout.js && node wording.js && node structure.js && node collect.js && node tags.js && node tagmgr.js && node projects.js && node draft.js && node sticky-removed.js && node merge.js && node trashbulk.js && node archive.js && node search.js && node yearend.js && node backup.js && node entries-top.js && node marks.js && node grouping.js && node settings-advanced.js && node memo-sheet.js && node form-slim.js && node build.js"
   },
   "dependencies": {
     "@babel/standalone": "7.24.7",

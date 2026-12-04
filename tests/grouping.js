@@ -15,12 +15,12 @@ const groupBox = page => page.locator('text=프로젝트 분류');
 (async () => {
   console.log('묶는 방법 역할 정리');
 
-  await test('새 일지: 카테고리·자료 경로는 접혀 있고(접힌 줄에 "· 기타"), 그대로 저장하면 카테고리 기타', async ({ page, fake }) => {
+  await test('새 일지: 카테고리·자료 경로는 접혀 있고(접힌 줄에 "카테고리 기타"), 그대로 저장하면 카테고리 기타', async ({ page, fake }) => {
     await openNew(page);
     assert.strictEqual(await toggle(page).getAttribute('aria-expanded'), 'false');
     assert.strictEqual(await catSelect(page).count(), 0, '접힌 동안 카테고리 칸 없음');
     assert.strictEqual(await pathInput(page).count(), 0);
-    assert.ok((await toggle(page).innerText()).includes('· 기타'));
+    assert.ok((await toggle(page).innerText()).includes('카테고리 기타'));
     await page.getByPlaceholder(TITLE).fill('기본 카테고리 확인');
     await page.getByRole('button', { name: '저장', exact: true }).click(); await settle(page);
     assert.strictEqual(entries(fake).find(e => e.title === '기본 카테고리 확인').category, '기타');
@@ -36,7 +36,7 @@ const groupBox = page => page.locator('text=프로젝트 분류');
     await pathInput(page).fill('\\\\서버\\자료');
     await toggle(page).click();
     const t = await toggle(page).innerText();
-    assert.ok(t.includes('· 개발') && t.includes('자료 경로 있음'), t);
+    assert.ok(t.includes('카테고리 개발') && t.includes('자료 경로 있음'), t);
     await page.getByRole('button', { name: '저장', exact: true }).click(); await settle(page);
     const e = entries(fake).find(x => x.title === '펼쳐서 입력');
     assert.strictEqual(e.category, '개발'); assert.strictEqual(e.dataPath, '\\\\서버\\자료');
@@ -45,7 +45,7 @@ const groupBox = page => page.locator('text=프로젝트 분류');
   await test('수정: 저장된 카테고리가 접힌 줄에 보이고, 안 건드리면 그대로 저장', async ({ page, fake }) => {
     await gotoEntries(page);
     await page.locator('[aria-label="일지 수정"]').first().click(); await page.waitForTimeout(500); // 프로젝트B(사내issue, 즐겨찾기라 맨 위)
-    assert.ok((await toggle(page).innerText()).includes('· 사내issue'));
+    assert.ok((await toggle(page).innerText()).includes('카테고리 사내issue'));
     await page.getByPlaceholder(TITLE).fill('프로젝트B 고침');
     await page.getByRole('button', { name: '수정 저장' }).click(); await settle(page);
     assert.strictEqual(entries(fake).find(x => x.id === 'e2').category, '사내issue');
